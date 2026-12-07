@@ -105,6 +105,7 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
     case "pick": pick(replyHandler)
     case "write": write(body, replyHandler)
     case "claim": claim(body, replyHandler)
+    case "claimin": claimIn(body, replyHandler)
     case "pickdir": pickDir(replyHandler)
     case "writeto": writeTo(body, replyHandler)
     case "pixellab": pixellab(body, replyHandler)
@@ -115,28 +116,70 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
   private func pick(_ reply: @escaping (Any?, String?) -> Void) {
     let panel = NSOpenPanel()
     panel.allowsMultipleSelection = true
-    panel.canChooseDirectories = false
-    panel.allowedContentTypes = [.png]
+    panel.canChooseDirectories = true
+    panel.allowedContentTypes = [.png, .zip]
     startPanel(panel)
     panel.begin { resp in
       guard resp == .OK, !panel.urls.isEmpty else { reply(["cancelled": true], nil); return }
       self.notePlace(panel.urls[0])
       var out: [[String: Any]] = []
-      for url in panel.urls {
-        guard let data = try? Data(contentsOf: url) else { continue }
+      var total = 0
+      for (url, path) in panel.urls.flatMap(BridgeHandler.pictures) {
+        guard total < BridgeHandler.mostPicked, let data = try? Data(contentsOf: url) else { continue }
+        total += data.count
         let id = self.newId("f")
         self.files[id] = url
         out.append(["id": id, "name": url.lastPathComponent, "bytes": data.base64EncodedString(),
-                    "dir": url.deletingLastPathComponent().path])
+                    "dir": url.deletingLastPathComponent().path, "path": path])
       }
+      if out.isEmpty { reply(["cancelled": true, "empty": true], nil); return }
       reply(["files": out], nil)
     }
+  }
+
+  // a chosen file as it is; a chosen folder as every PNG and zip in it, each with the
+  // folders it sits in counted from the one chosen, which is how the page groups them
+  private static let mostPicked = 256 * 1024 * 1024
+  private static func pictures(_ url: URL) -> [(URL, String)] {
+    guard isFolder(url) else { return [(url, "")] }
+    guard let walk = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey],
+        options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
+    let root = url.standardizedFileURL.pathComponents.count - 1
+    var out: [(URL, String)] = []
+    for case let f as URL in walk where out.count < 2000 {
+      guard ["png", "zip"].contains(f.pathExtension.lowercased()),
+            (try? f.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
+      out.append((f, f.standardizedFileURL.deletingLastPathComponent().pathComponents.dropFirst(root).joined(separator: "/")))
+    }
+    return out
+  }
+  private static func isFolder(_ url: URL) -> Bool {
+    var dir: ObjCBool = false
+    return FileManager.default.fileExists(atPath: url.path, isDirectory: &dir) && dir.boolValue
+  }
+
+  // A PNG inside a folder from the last drop, named by its way down from that folder. The
+  // drop is the leave to write there, and it goes no further than the folder: no climbing
+  // out with .., and no link inside it that leads somewhere else.
+  private func claimIn(_ body: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
+    let way = ((body["path"] as? String) ?? "").components(separatedBy: "/")
+    guard way.count > 1, let name = way.last, BridgeHandler.plainName(name),
+          !way.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }),
+          let tops = dropped[way[0]], tops.count == 1, !twice.contains(way[0]),
+          BridgeHandler.isFolder(tops[0]) else { reply([:], nil); return }
+    let top = tops[0].resolvingSymlinksInPath()
+    let url = way.dropFirst().reduce(top) { $0.appendingPathComponent($1) }
+    guard url.resolvingSymlinksInPath().path == url.path, url.path.hasPrefix(top.path + "/"),
+          (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { reply([:], nil); return }
+    let id = newId("f")
+    files[id] = url
+    reply(["id": id, "dir": url.deletingLastPathComponent().path], nil)
   }
 
   private func claim(_ body: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
     guard let name = body["name"] as? String, var list = dropped[name] else { reply([:], nil); return }
     if twice.contains(name) { list = list.filter { BridgeHandler.same($0, body) } }
-    guard list.count == 1, let url = list.first else { reply([:], nil); return }
+    guard list.count == 1, let url = list.first, !BridgeHandler.isFolder(url) else { reply([:], nil); return }
     // each file is handed out once
     dropped[name]?.removeAll { $0 == url }
     let id = newId("f")
@@ -436,10 +479,9 @@ final class Updater: NSObject, URLSessionTaskDelegate {
     return nil
   }
 
-  // A new app cannot install itself from in here, so the most this does is point at the
-  // release page. Pinned to https and this project's own releases on GitHub, which is the
-  // only place Myrling is released: this half of the manifest is not signed, so it must
-  // not be able to send anyone to somebody else's download.
+  // Pinned to https and this project's own releases on GitHub, which is the only place
+  // Myrling is released: this half of the manifest is not signed, so it must not be able
+  // to send anyone to somebody else's download.
   private static let releases = "/josiah-turnquist/myrling-sprite-editor/releases"
   private static func appNews(from app: [String: Any]?) -> AppNews? {
     guard let app = app, let version = app["version"] as? String,
@@ -447,8 +489,120 @@ final class Updater: NSObject, URLSessionTaskDelegate {
           url.scheme == "https", url.host == "github.com", url.port == nil,
           url.path.lowercased() == releases || url.path.lowercased().hasPrefix(releases + "/"),
           let mine = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+          version.range(of: "^[0-9]+(\\.[0-9]+)*$", options: .regularExpression) != nil,
           versionIsNewer(version, than: mine) else { return nil }
     return AppNews(version: version, url: url, notes: app["notes"] as? String)
+  }
+}
+
+// Puts a newer Myrling where the old one is. The zip comes from this project's releases,
+// but that is not what it is trusted for: whatever arrives has to be signed with our own
+// Apple Developer ID and be Myrling, at the version asked for, or it is thrown away.
+final class AppInstaller: NSObject, URLSessionTaskDelegate {
+  struct Trouble: Error { let why: String }
+  static let mostBytes: Int64 = 200 * 1024 * 1024
+  static let ours = """
+    anchor apple generic and identifier "com.myrling.editor" \
+    and certificate 1[field.1.2.840.113635.100.6.2.6] exists \
+    and certificate leaf[field.1.2.840.113635.100.6.1.13] exists \
+    and certificate leaf[subject.OU] = "75QAYJX7AZ"
+    """
+
+  // macOS runs an app opened straight from Downloads out of a hidden read-only copy, which
+  // cannot be replaced. From there, or anywhere else that cannot be written, the new one
+  // goes where apps live.
+  static func place(for here: URL) -> URL {
+    let shut = here.path.contains("/AppTranslocation/")
+      || !FileManager.default.isWritableFile(atPath: here.deletingLastPathComponent().path)
+    return shut ? URL(fileURLWithPath: "/Applications/Myrling.app") : here
+  }
+
+  // nil when the bundle really is Myrling at that version, signed by us and untouched
+  static func trouble(with app: URL, version: String) -> String? {
+    var code: SecStaticCode?
+    var need: SecRequirement?
+    guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code = code,
+          SecRequirementCreateWithString(ours as CFString, [], &need) == errSecSuccess, let need = need else {
+      return "the download was not an app"
+    }
+    let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
+    guard SecStaticCodeCheckValidity(code, flags, need) == errSecSuccess else { return "its signature did not check out" }
+    let plist = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
+    guard plist?["CFBundleShortVersionString"] as? String == version else { return "it was not version " + version }
+    return nil
+  }
+
+  static func download(_ version: String) -> URL {
+    URL(string: "https://github.com/Josiah-Turnquist/myrling-sprite-editor/releases/download/v\(version)/Myrling-\(version).zip")!
+  }
+  // GitHub hands a release file over from its own file hosts; nowhere else will do
+  func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                  newRequest: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+    let host = newRequest.url?.host ?? ""
+    let fine = newRequest.url?.scheme == "https" && (host == "github.com" || host.hasSuffix(".githubusercontent.com"))
+    completionHandler(fine ? newRequest : nil)
+  }
+
+  // Fetches, checks and swaps, then answers on the main thread with a folder to clear away
+  // once the old app has quit, or with what went wrong, the old app still in its place.
+  func install(_ version: String, at target: URL, from: URL? = nil, done: @escaping (Result<URL, Trouble>) -> Void) {
+    let answer: (Result<URL, Trouble>) -> Void = { r in DispatchQueue.main.async { done(r) } }
+    let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
+    session.downloadTask(with: from ?? AppInstaller.download(version)) { file, resp, err in
+      // the file is only there until this returns, so everything happens in here
+      defer { session.finishTasksAndInvalidate() }
+      let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+      guard let file = file, err == nil else { answer(.failure(Trouble(why: err?.localizedDescription ?? "nothing came back"))); return }
+      guard code == 200 else { answer(.failure(Trouble(why: "the server said \(code)"))); return }
+      do { answer(.success(try self.swap(in: file, version: version, at: target))) }
+      catch let t as Trouble { answer(.failure(t)) }
+      catch { answer(.failure(Trouble(why: error.localizedDescription))) }
+    }.resume()
+  }
+
+  private func swap(in zip: URL, version: String, at target: URL) throws -> URL {
+    let fm = FileManager.default
+    let size = (try fm.attributesOfItem(atPath: zip.path)[.size] as? NSNumber)?.int64Value ?? 0
+    guard size > 0, size <= AppInstaller.mostBytes else { throw Trouble(why: "the download was not an app") }
+    // beside the target, on its disk, so the swap is two renames and not a copy
+    let work = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target.deletingLastPathComponent(), create: true)
+    do {
+      let unpack = Process()
+      unpack.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+      unpack.arguments = ["-x", "-k", zip.path, work.appendingPathComponent("new").path]
+      try unpack.run()
+      unpack.waitUntilExit()
+      let fresh = work.appendingPathComponent("new/Myrling.app")
+      guard unpack.terminationStatus == 0 else { throw Trouble(why: "the download would not unpack") }
+      if let why = AppInstaller.trouble(with: fresh, version: version) { throw Trouble(why: why) }
+      let old = work.appendingPathComponent("old.app")
+      let had = fm.fileExists(atPath: target.path)
+      if had {
+        guard Bundle(url: target)?.bundleIdentifier == "com.myrling.editor" else {
+          throw Trouble(why: "something else is at " + target.path)
+        }
+        try fm.moveItem(at: target, to: old)
+      }
+      do { try fm.moveItem(at: fresh, to: target) }
+      catch {
+        if had { try? fm.moveItem(at: old, to: target) }
+        throw error
+      }
+      return work
+    } catch {
+      // never with the old app still inside it
+      if !fm.fileExists(atPath: work.appendingPathComponent("old.app").path) { try? fm.removeItem(at: work) }
+      throw error
+    }
+  }
+
+  // a small shell outlives this process, waits for it to go, and opens the new one
+  static func reopen(_ app: URL, clearing work: URL) throws {
+    let sh = Process()
+    sh.executableURL = URL(fileURLWithPath: "/bin/sh")
+    sh.arguments = ["-c", "while /bin/kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open \"$2\"; /bin/rm -rf \"$3\"",
+                    "myrling", String(ProcessInfo.processInfo.processIdentifier), app.path, work.path]
+    try sh.run()
   }
 }
 
@@ -461,7 +615,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   // the one page this window is for; set by load(), and the only place it may navigate
   private var page: URL?
   private let autoKey = "myrlingAutoUpdate"
-  private let toldKey = "myrlingToldAboutApp"
+  private let installer = AppInstaller()
+  // the Update button in the title bar: there only while something is waiting
+  private let updateButton = NSButton(title: "Update", target: nil, action: nil)
+  private let updateBar = NSTitlebarAccessoryViewController()
+  private var waitingApp: AppNews?
 
   // the title bar toolbar: each button presses one of the page's own image operations,
   // so the toolbar and the Image menu in the page can never disagree
@@ -532,6 +690,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     window.toolbar = bar
     window.toolbarStyle = .unified
     window.titleVisibility = .hidden
+    updateButton.target = self
+    updateButton.action = #selector(updateNow(_:))
+    updateButton.bezelStyle = .rounded
+    updateButton.bezelColor = .controlAccentColor
+    // the title bar takes an accessory's width from its frame, not from what is in it, and
+    // gave a stack view none at all; wide enough here for "Updating…"
+    let holder = NSView(frame: NSRect(x: 0, y: 0, width: 112, height: 32))
+    updateButton.frame = NSRect(x: 4, y: 2, width: 96, height: 28)
+    updateButton.autoresizingMask = [.minYMargin, .maxYMargin]
+    holder.addSubview(updateButton)
+    updateBar.view = holder
+    updateBar.layoutAttribute = .trailing
     window.contentView = webView
     window.center()
     window.setFrameAutosaveName("Myrling")
@@ -576,18 +746,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     updater.check { [weak self] news, app in
       guard let self = self else { return }
       if !quiet { self.manualCheckOut = false }
+      if case .failed(let why) = news { NSLog("Myrling: nothing updated (%@)", why) }
+      if case .updated(let version) = news { NSLog("Myrling: page %@ is in place for next launch", version) }
+      // a new app brings the newest page with it, so it is the one to offer
+      if let app = app {
+        self.showUpdate("Myrling " + app.version + " is ready. This puts it in place and reopens it; your sprites are kept.", app)
+        if !quiet { self.offer(app) }
+        return
+      }
       switch news {
       case .current:
         if !quiet { self.tell("Myrling is up to date.", "This is page version " + self.store.version + ".") }
       case .updated(let version):
-        NSLog("Myrling: page %@ is in place for next launch", version)
-        if quiet { self.sayInPage("Myrling updated to " + version + ". It will be ready next time you open it.") }
+        self.showUpdate("A newer editor is ready. This loads it now; your sprites are kept.", nil)
+        if quiet { self.sayInPage("A newer Myrling is ready. Press Update at the top right, or it will be there next time you open it.") }
         else { self.offerReload(version) }
       case .failed(let why):
-        NSLog("Myrling: nothing updated (%@)", why)
         if !quiet { self.tell("Myrling could not check for updates.", why) }
       }
-      if let app = app { self.mention(app, quiet: quiet) }
+    }
+  }
+
+  private func showUpdate(_ tip: String, _ app: AppNews?) {
+    if let app = app { waitingApp = app }
+    updateButton.toolTip = tip
+    if updateBar.parent == nil { window.addTitlebarAccessoryViewController(updateBar) }
+  }
+  private func hideUpdate() { if updateBar.parent != nil { updateBar.removeFromParent() } }
+
+  // the one press: the new app if there is one, or the page already waiting in the cache
+  @objc func updateNow(_ sender: Any?) {
+    guard let app = waitingApp else { hideUpdate(); load(store.file); return }
+    guard updateButton.isEnabled else { return }
+    updateButton.isEnabled = false
+    updateButton.title = "Updating…"
+    let here = Bundle.main.bundleURL
+    let target = AppInstaller.place(for: here)
+    installer.install(app.version, at: target) { [weak self] result in
+      guard let self = self else { return }
+      do {
+        let work = try result.get()
+        if target != here {
+          self.tell("Myrling " + app.version + " is in your Applications folder.",
+                    "Open it from there from now on. The copy you were using is the old one and can go in the Trash.")
+        }
+        try AppInstaller.reopen(target, clearing: work)
+        NSApp.terminate(nil)
+      } catch {
+        let why = (error as? AppInstaller.Trouble)?.why ?? error.localizedDescription
+        NSLog("Myrling: could not install %@ (%@)", app.version, why)
+        self.updateButton.isEnabled = true
+        self.updateButton.title = "Update"
+        let alert = NSAlert()
+        alert.messageText = "Myrling could not update itself."
+        alert.informativeText = "The reason given was: " + why + ". The copy you have is untouched. You can try again, or download it by hand."
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Open Download Page")
+        if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(app.url) }
+      }
     }
   }
 
@@ -616,6 +832,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     alert.addButton(withTitle: "Reload Now")
     alert.addButton(withTitle: "Later")
     guard alert.runModal() == .alertFirstButtonReturn else { return }
+    hideUpdate()
     load(store.file)
   }
 
@@ -624,22 +841,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
   }
 
-  // the app around the page has to be replaced by hand, so this only points the way.
-  // Unasked, it raises any one version once and then stays out of the way.
-  private func mention(_ app: AppNews, quiet: Bool) {
-    if quiet {
-      if UserDefaults.standard.string(forKey: toldKey) == app.version { return }
-      UserDefaults.standard.set(app.version, forKey: toldKey)
-    }
+  // asked for from the menu, so it answers; unasked, the Update button is all there is
+  private func offer(_ app: AppNews) {
     let mine = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     let alert = NSAlert()
     alert.messageText = "Myrling " + app.version + " is out."
-    var body = "This copy is version " + mine + ". A whole new app has to be downloaded and put in place by hand."
-    if let notes = app.notes, !notes.isEmpty { body = notes + "\n\n" + body }
-    alert.informativeText = body
-    alert.addButton(withTitle: "Download")
+    alert.informativeText = "This copy is version " + mine + ". Myrling will close, put the new one in place and open again. Your sprites are kept."
+    alert.addButton(withTitle: "Update Now")
     alert.addButton(withTitle: "Later")
-    if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(app.url) }
+    if alert.runModal() == .alertFirstButtonReturn { updateNow(nil) }
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
@@ -687,8 +897,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
     let panel = NSOpenPanel()
     panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-    panel.canChooseDirectories = false
-    panel.allowedContentTypes = [.png]
+    panel.canChooseDirectories = parameters.allowsDirectories
+    panel.allowedContentTypes = [.png, .zip]
     if let d = UserDefaults.standard.string(forKey: "myrlingLastDir") { panel.directoryURL = URL(fileURLWithPath: d) }
     panel.begin { resp in
       if resp == .OK, let first = panel.urls.first {

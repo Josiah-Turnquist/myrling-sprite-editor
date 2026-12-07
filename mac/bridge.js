@@ -28,6 +28,7 @@
       kind: 'file',
       name: rec.name,
       dir: rec.dir || '',   // where the file really lives, so the page can say so
+      path: rec.path || '',   // and the folder it was picked as part of, if one was
       getFile: function () {
         if (!rec.bytes) return Promise.reject(new Error('no bytes came with this handle'));
         return Promise.resolve(new File([bytesFromB64(rec.bytes)], rec.name, { type: 'image/png' }));
@@ -59,6 +60,12 @@
       }, function () { return null; });
     };
   }
+  // a file inside a dropped folder, asked for by its way down from that folder
+  window.myrlingClaimIn = function (path) {
+    return port.postMessage({ op: 'claimin', path: path }).then(function (r) {
+      return r && r.id ? makeHandle({ id: r.id, name: path.split('/').pop(), dir: r.dir }) : null;
+    }, function () { return null; });
+  };
   // the folder picker: a chosen directory comes back as a handle whose getFileHandle
   // hands out writable file handles inside it, which is all the page asks of it
   window.showDirectoryPicker = window.showDirectoryPicker || function () {
@@ -96,6 +103,7 @@
   };
   window.showOpenFilePicker = function () {
     return port.postMessage({ op: 'pick' }).then(function (r) {
+      if (r && r.empty && window.say) window.say('There are no PNGs in there', 'bad');
       if (!r || r.cancelled || !r.files || !r.files.length) {
         var e = new Error('The picker was closed');
         e.name = 'AbortError';

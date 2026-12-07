@@ -85,6 +85,11 @@ part worth updating quietly. On launch Myrling asks GitHub Pages whether the hos
 editor has moved on, and if it has, takes the new page and uses it from the next launch.
 Fixes reach your copy without you downloading anything.
 
+When anything new is waiting, an **Update** button appears at the top right. One press
+loads the new page, or, when the app itself has a new version, downloads it, puts it where
+the old one was and reopens. Your sprites are kept. If Myrling was opened straight from
+Downloads, which macOS runs from a read-only copy, the new one goes into Applications.
+
 In the **Myrling** menu: **Check for Updates…** asks right now and tells you either way,
 and the toggle beside it turns the launch check off if you would rather it did not.
 Turning it off leaves the app on whatever page it already has, which keeps working.
@@ -94,7 +99,9 @@ page's version and the SHA-256 of its exact bytes. The app carries the public ha
 before it keeps a downloaded page it hashes what it actually received and checks the
 signature against it. **If that does not verify, the update is refused** and the app
 stays on the page it has — a page that was tampered with in transit, or served by
-something that is not us, cannot get in that way.
+something that is not us, cannot get in that way. A new app has to carry this project's
+own Apple Developer ID signature and be the version asked for, or it is thrown away and
+the old one stays.
 
 ### Cutting a release
 
@@ -248,15 +255,25 @@ in a repo.
 
 ## Opening art
 
-- **Open PNGs** or drop files anywhere on the window. Several at once is fine.
-- Files named `bat-0.png` and `bat-1.png` open as **one sprite with two frames**. That is
-  the same naming the game's packer reads.
+- **Open**, or drop anywhere on the window: PNGs, whole folders, or a zip. In a browser
+  **Open folder** picks a folder; the Mac app's Open takes folders as well.
+- **Numbered files open as the frames of one sprite.** `bat-0.png` and `bat-1.png`, the
+  packer's own naming, and also `frame_000.png`, `walk_01.png` or `walk (2).png`.
+- **A folder can be one animation.** Drop folders, or a zip of them, and each opens as one
+  sprite with every picture in it as a frame, in name order. Pictures of another size in
+  the same folder become a sprite of their own, since frames are all one size.
+- When the files could be read more than one way, Myrling guesses and asks: an animation a
+  folder, by file name, each on its own, or added to the sprite that is open. Enter takes
+  the guess.
+- Drop files **on the frames row** to add them as frames to the sprite you are working on.
+- A sprite made from differently named files (`hero-up-0.png`, `hero-side-walk-2.png`)
+  remembers which file each frame came from, through moves, undo and all, and saves and
+  exports under those names. Rename the sprite and it goes back to `name-0.png` and up.
 - A file that will not open no longer loses the rest of the drop. The ones that worked open
   and the status line names the ones that did not.
 - Frames have to start at 0 with no gaps, so a set numbered 2 and 4 opens renumbered to 0
   and 1, and the status line says so.
-- Anything else opens as its own sprite. To pull a loose file in as another frame of the
-  sprite you are working on, use **From file** in the frames row.
+- Anything else opens as its own sprite. **From file** in the frames row also adds frames.
 - **Empty sprite** starts a blank square at the size in the box next to it. 16 is the usual
   size for a creature.
 
@@ -412,9 +429,12 @@ hero, and a wild ogre.
 
 - **Window** is how many screen pixels a drawn pixel gets: 1× to 8×. The game runs at
   2, 3 and 4; the bigger steps are for games that scale everything up. The choice is kept.
-- **Edit references** swaps the creatures yours stands beside. The game's own three are
-  the defaults; add any open sprite by name, or pick a PNG, and drop any you do not want.
-  Your list is kept in the browser.
+- **Click a creature** on the strip to put another in its place, from a PNG or any open
+  sprite; it stands as big as the one it replaces. **Edit references** adds and removes
+  them and sets how big each stands. Your list is kept in the browser.
+- **Click the ground** to use your own tiles for it, from PNGs or an open sprite. Several
+  are scattered as variants, the way the game does, and on a tilesheet it is the row you
+  are working on. Each ground keeps its own; right click a swatch does the same.
 - The faint squares are map tiles. A 16 pixel creature is about two thirds of a tile.
 - **Ground** switches between the realm's grass, dirt path, stone, sand, snow, burnt ground
   and dungeon floor, in the colours the game paints them.
