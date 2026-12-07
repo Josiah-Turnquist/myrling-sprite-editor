@@ -6,8 +6,8 @@
     "signature": "u6GcEXHSLSWcyK98vLohWgNvj+u1bZZA5v/3+kUz3YA40gFG1qxdZCzP6MyJ9FK4y5rC9U/+Ts11tqhU3rWWDA=="
   },
   "app": {
-    "version": "1.0.2",
+    "version": "1.1",
     "url": "https://github.com/Josiah-Turnquist/myrling-sprite-editor/releases/latest",
-    "notes": "Myrling 1.0.2 for macOS, from GitHub Releases."
+    "notes": "Myrling 1.1 for macOS, from GitHub Releases."
   }
 }
