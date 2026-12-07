@@ -262,9 +262,9 @@ in a repo.
 - **A folder can be one animation.** Drop folders, or a zip of them, and each opens as one
   sprite with every picture in it as a frame, in name order. Pictures of another size in
   the same folder become a sprite of their own, since frames are all one size.
-- When the files could be read more than one way, Myrling guesses and asks: an animation a
-  folder, by file name, each on its own, or added to the sprite that is open. Enter takes
-  the guess.
+- When the files could open more than one way, Myrling asks: one sprite per folder, group
+  numbered files, separate sprites, or add to the sprite that is open. Enter takes its
+  guess.
 - Drop files **on the frames row** to add them as frames to the sprite you are working on.
 - A sprite made from differently named files (`hero-up-0.png`, `hero-side-walk-2.png`)
   remembers which file each frame came from, through moves, undo and all, and saves and
@@ -562,10 +562,10 @@ readout in the corner names the cell as well as the pixel.
 list, or from the Image menu — cuts the sheet back into the sprites the game reads. Two
 ways:
 
-- **A sprite a row.** Each row that has anything in it becomes one sprite, and the cells
+- **One sprite per row.** Each row that has anything in it becomes one sprite, and the cells
   along the row become its frames, left to right. This is the one you usually want: a row
   is one terrain type and the variants the game scatters about.
-- **A sprite a cell.** Every cell with anything in it becomes its own one-frame sprite.
+- **One sprite per cell.** Every cell with anything in it becomes its own one-frame sprite.
   For a sheet of unrelated tiles.
 
 Empty cells are skipped, the sheet itself stays open, and the new sprites land in the list
