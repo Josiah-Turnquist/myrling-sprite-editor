@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.07.3">
+<meta name="myrling-version" content="2026.12.07.4">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -350,6 +350,13 @@ if (location.hash === '#forget') {
   /* the whole sheet, small, so you can say which cell you mean without leaving the panel */
   #cellMap{display:block; flex:none; border-radius:4px; background:#0d0f13; border:1px solid var(--line); cursor:pointer; image-rendering:pixelated}
   .bgs{display:flex; gap:5px}
+  #groundTiles{max-height:190px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:6px 8px}
+  #groundTiles .lab{margin:6px 0 4px}
+  #groundTiles .lab:first-child{margin-top:0}
+  #groundTiles div.tl{display:flex; flex-wrap:wrap; gap:3px}
+  #groundTiles canvas,#groundTiles img{width:24px; height:24px; image-rendering:pixelated; cursor:pointer; border-radius:2px; display:block}
+  #groundTiles .on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--hot)}
+  #groundEdit .addrow{display:flex; gap:6px}
   #lookRows{display:grid; grid-template-columns:auto 1fr; gap:6px 14px; align-items:center}
   .lookset{display:flex; align-items:center; gap:8px}
   .lookset input[type=color]{width:30px; height:22px; padding:1px; flex:none}
@@ -656,6 +663,17 @@ if (location.hash === '#forget') {
       <div class="sec" style="display:flex; align-items:center; gap:8px">
         <span class="hint" style="font-size:11px">Ground</span>
         <span class="bgs" id="bgs"></span>
+        <button id="bPaintGround" style="margin-left:auto; padding:3px 10px; font-size:11px" title="Pick terrain tiles and paint them onto the ground">Edit</button>
+      </div>
+      <div class="sec" id="groundEdit" style="display:none">
+        <div id="groundTiles"></div>
+        <div class="addrow" style="margin-top:6px">
+          <button id="bGroundFill" title="Cover the whole ground with the chosen tile">Fill</button>
+          <button id="bGroundUndo">Undo</button>
+          <button id="bGroundClear" title="Take off every tile you painted">Clear</button>
+          <button id="bGroundAdd" style="margin-left:auto" title="Add tiles or a tilesheet from PNG files">Add PNGs&hellip;</button>
+        </div>
+        <div class="hint" style="margin-top:6px">Pick a tile, then drag on the preview to paint. Right drag erases.</div>
       </div>
       <div class="sec hint" id="pvNote"></div>
       <div class="sec" id="refsEdit" style="display:none">
@@ -1052,6 +1070,29 @@ var GROUND_ART = (function () {
 })();
 function groundArt(g) { return GROUND_ART[g.id] || GROUND_TILES[g.id]; }
 function groundColour(g) { return groundArt(g).colour; }
+// Tiles painted onto the preview's ground by hand, over whichever ground is chosen. The
+// pictures themselves are kept, so it outlives the sprites they were picked from: `tiles`
+// are the ones in use, `at` says which lies at "x,y", `fill` covers the rest (-1 for none),
+// and `mine` are tiles added to the palette from files.
+var MAP_KEY = 'myrling-ground-map-v1';
+var MAP = (function () {
+  var m = { tiles: [], at: {}, fill: -1, mine: [] };
+  try {
+    var k = JSON.parse(window.localStorage.getItem(MAP_KEY) || '{}') || {};
+    if (Array.isArray(k.tiles) && k.tiles.every(isImageData)) {
+      m.tiles = k.tiles;
+      Object.keys(k.at || {}).forEach(function (p) { if (/^\d+,\d+$/.test(p) && m.tiles[k.at[p]]) m.at[p] = k.at[p]; });
+      if (m.tiles[k.fill]) m.fill = k.fill;
+    }
+    if (Array.isArray(k.mine)) m.mine = k.mine.filter(isImageData).slice(0, 256);
+  } catch (e) { /* unreadable is the same as unset */ }
+  return m;
+})();
+var mapImg = {};
+function mapImage(u) {
+  if (!mapImg[u]) { var i = mapImg[u] = new Image(); i.onload = function () { drawPreview(); }; i.src = u; }
+  return mapImg[u].complete && mapImg[u].naturalWidth ? mapImg[u] : null;
+}
 // which tile lies at a spot. The hash is stirred first, as the game's is: raw, the odd
 // tiles among many of one kind fell in lines
 function groundPick(tx, ty, n, base) {
@@ -3943,6 +3984,18 @@ function groundTile(g, tx, ty) {
   return g.tiles[h % g.tiles.length];
 }
 function paintGround(g, W, H, tile) {
+  paintBaseGround(g, W, H, tile);
+  // each tile ends where the next begins, so rounding never leaves a hairline between two
+  for (var ty = 0; ty * tile < H; ty++) for (var tx = 0; tx * tile < W; tx++) {
+    var n = MAP.at[tx + ',' + ty], l = Math.round(tx * tile), u = Math.round(ty * tile);
+    var w = Math.round((tx + 1) * tile) - l, h = Math.round((ty + 1) * tile) - u;
+    var im = mapTile(n === undefined ? MAP.fill : n);
+    if (im) pctx.drawImage(im, l, u, w, h);
+    if (groundEditing) { pctx.strokeStyle = 'rgba(255,255,255,.22)'; pctx.lineWidth = 1; pctx.strokeRect(l + .5, u + .5, w, h); }
+  }
+}
+function mapTile(n) { return n >= 0 && MAP.tiles[n] ? mapImage(MAP.tiles[n]) : null; }
+function paintBaseGround(g, W, H, tile) {
   var light = isLight(groundColour(g)), art = groundImages(g);
   if (art) {
     // each tile ends where the next begins, so rounding never leaves a hairline between two
@@ -4336,6 +4389,7 @@ function previewMode() {
   return UI.pvMode === 'tile' ? 'tile' : 'cast';
 }
 function setPreviewMode(m) {
+  if (m !== 'cast' && groundEditing) editGround(false);   // its tiles would cover the ground being painted
   UI.pvMode = m; saveUI();
   drawPreviewMode();
   drawPreview();
@@ -4389,6 +4443,7 @@ function drawPreview() {
   var g = S.ground, tile = TILE_IN_PIXELS * scale;
   paintGround(g, W, H, tile);
 
+  drawGroundTiles();
   drawPreviewMode();
   if (mode === 'board') {
     if (s) drawBoard(s, W, H);
@@ -4540,7 +4595,7 @@ function pickArt(then) { artFor = then; $('refFile').click(); }
 // the open sprite first, then the newest; a menu longer than this is a list to hunt through
 function menuSprites() { var s = spr(); return (s ? [s] : []).concat(S.sprites.filter(function (x) { return x !== s; }).reverse()).slice(0, 8); }
 function groundMenu(e, g) {
-  openCtx(e, [{ label: g.name + ' from PNGs\u2026', act: function () { pickArt(function (all) { setGround(g, all, all[0].label); }); } }]
+  openCtx(e, [{ label: 'Paint with tiles\u2026', act: function () { editGround(true); } }, '-', { label: g.name + ' from PNGs\u2026', act: function () { pickArt(function (all) { setGround(g, all, all[0].label); }); } }]
     .concat(menuSprites().map(function (s) { return { label: g.name + ' from ' + s.key, act: function () { setGround(g, groundFrom(s), s.key); } }; }))
     .concat(['-', { label: 'Back to the game\u2019s ' + g.name.toLowerCase(), disabled: !GROUND_ART[g.id], act: function () { setGround(g, null); } },
       { label: 'Add a sprite to compare\u2026', act: function () { pickArt(function (all) { all.forEach(function (d) { addRefPng(d.label, d.uri); }); }); } }]));
@@ -4551,8 +4606,98 @@ function refMenu(e, r) {
     .concat(['-', { label: 'Change its size\u2026', act: function () { refsEditing = true; drawRefs(); $('refsEdit').scrollIntoView({ block: 'nearest' }); } },
       { label: 'Remove ' + r.label, danger: true, act: function () { var i = REF_LIST.indexOf(r); if (i >= 0) { REF_LIST.splice(i, 1); saveRefs(); drawRefs(); drawPreview(); } } }]));
 }
+// ---------- painting the ground ----------
+var groundEditing = false, groundBrush = null, groundDrag = 0, groundSig = '', mapUndo = [];
+function saveMap() {
+  // a tile nothing uses any more is not worth its room
+  var used = [], to = {};
+  var keep = function (n) { if (to[n] === undefined) { to[n] = used.length; used.push(MAP.tiles[n]); } return to[n]; };
+  Object.keys(MAP.at).forEach(function (p) { MAP.at[p] = keep(MAP.at[p]); });
+  if (MAP.fill >= 0) MAP.fill = keep(MAP.fill);
+  MAP.tiles = used;
+  try { window.localStorage.setItem(MAP_KEY, JSON.stringify(MAP)); }
+  catch (e) { say('The browser has no room to keep the ground for next time', 'bad'); }
+}
+function mapStep() {
+  mapUndo.push(JSON.stringify({ tiles: MAP.tiles, at: MAP.at, fill: MAP.fill }));
+  if (mapUndo.length > 50) mapUndo.shift();
+}
+function mapTileNo(u) { var n = MAP.tiles.indexOf(u); return n >= 0 ? n : MAP.tiles.push(u) - 1; }
+function tileURI(px, w, h) { return rawCanvas({ w: w, h: h, frames: [px] }, 0).toDataURL('image/png'); }
+// a picture as tiles: a sheet of 16s is cut up, and 32 square is taken as one finer tile
+function cutTiles(d) {
+  if (d.w % 16 || d.h % 16 || (d.w <= 32 && d.h <= 32 && d.w === d.h)) return [d.px ? tileURI(d.px, d.w, d.h) : ''];
+  var s = { w: d.w, h: d.h, sheet: { cw: 16, ch: 16, gap: 0, ox: 0, oy: 0 } }, out = [];
+  for (var y = 0; y < sheetRows(s); y++) for (var x = 0; x < sheetCols(s); x++) {
+    if (out.length < 256 && !cellEmpty(s, d.px, x, y)) out.push(tileURI(cellPixels(s, d.px, x, y), 16, 16));
+  }
+  return out;
+}
+// the palette: what is open and drawn as terrain, your added tiles, then the game's own
+function drawGroundTiles() {
+  if (!groundEditing) return;
+  var open = S.sprites.filter(function (s) { return (sheetOf(s) || s.family === 'terrain') && !isHeavy(s); });
+  var sig = open.map(function (s) { return s.key + ':' + (s._rev || 0) + ':' + JSON.stringify(sheetOf(s) || 0); }).join('|') + '#' + MAP.mine.length + '#' + groundBrush;
+  if (sig === groundSig) return;
+  groundSig = sig;
+  var box = $('groundTiles'), top = box.scrollTop, fk = focusMark(box);
+  box.innerHTML = '';
+  function group(name, tiles) {
+    if (!tiles.length) return;
+    var l = document.createElement('div'), r = document.createElement('div');
+    l.className = 'lab'; l.textContent = name; r.className = 'tl';
+    tiles.forEach(function (u, i) {
+      var im = new Image();
+      im.src = u; im.className = u === groundBrush ? 'on' : ''; im.title = name + ' ' + i; im.draggable = false;
+      asButton(im, name + ' ' + i);
+      im.onclick = function () { groundBrush = u; drawGroundTiles(); };
+      r.appendChild(im);
+    });
+    box.appendChild(l); box.appendChild(r);
+  }
+  open.forEach(function (s) {
+    var g = sheetOf(s), f = s.frames[s.cur], out = [];
+    if (!g) out = s.frames.map(function (x) { return tileURI(x, s.w, s.h); });
+    else for (var y = 0; y < sheetRows(s); y++) for (var x = 0; x < sheetCols(s); x++) {
+      if (out.length < 256 && !cellEmpty(s, f, x, y)) out.push(tileURI(cellPixels(s, f, x, y), g.cw, g.ch));
+    }
+    group(s.key, out);
+  });
+  group('Added', MAP.mine);
+  GROUNDS.forEach(function (g) { group(g.name, groundArt(g).pngs); });
+  box.scrollTop = top;
+  focusBack(box, fk);
+}
+function editGround(on) {
+  groundEditing = on;
+  if (on) { groundSig = ''; if (!groundBrush) groundBrush = groundArt(GROUNDS[1]).pngs[0]; if (previewMode() !== 'cast') setPreviewMode('cast'); }
+  $('groundEdit').style.display = on ? '' : 'none';
+  $('bPaintGround').textContent = on ? 'Done' : 'Edit';
+  $('bPaintGround').className = on ? 'on' : '';
+  drawPreview();
+}
+function groundPointer(e) {
+  var b = pv.getBoundingClientRect(), size = TILE_IN_PIXELS * S.scale;
+  var x = Math.floor((e.clientX - b.left) / size), y = Math.floor((e.clientY - b.top) / size), p = x + ',' + y;
+  if (x < 0 || y < 0 || e.clientX >= b.right || e.clientY >= b.bottom) return;
+  if (groundDrag === 2) delete MAP.at[p]; else MAP.at[p] = mapTileNo(groundBrush);
+  drawPreview();
+}
+pv.addEventListener('pointerdown', function (e) {
+  if (!groundEditing || previewMode() !== 'cast' || e.button === 1) return;
+  e.preventDefault();
+  mapStep();
+  groundDrag = secondary(e) || e.altKey ? 2 : 1;
+  try { pv.setPointerCapture(e.pointerId); } catch (err) { /* no capture, the move still lands */ }
+  groundPointer(e);
+});
+pv.addEventListener('pointermove', function (e) { if (groundDrag) groundPointer(e); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) {
+  pv.addEventListener(n, function () { if (groundDrag) { groundDrag = 0; saveMap(); } });
+});
+pv.addEventListener('contextmenu', function (e) { if (groundEditing) e.preventDefault(); });
 pv.addEventListener('click', function (e) {
-  if (previewMode() !== 'cast') return;
+  if (previewMode() !== 'cast' || groundEditing) return;
   var b = pv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
   var hit = CAST_GEO.filter(function (c) { return x >= c.x && x < c.x + c.w && y >= c.y && y <= c.y + c.h; })[0];
   if (hit) refMenu(e, hit.ref); else groundMenu(e, S.ground);
@@ -6336,7 +6481,8 @@ function drawGrounds() {
     b.className = g.id === S.ground.id ? 'on' : '';
     b.title = g.name + '. Right click to use your own tiles';
     asButton(b, 'Ground: ' + g.name);
-    b.onclick = function () { S.ground = g; drawGrounds(); drawPreview(); drawFrames(); };
+    // a filled ground would hide the one just chosen; tiles painted by hand stay
+    b.onclick = function () { S.ground = g; if (MAP.fill >= 0) { mapStep(); MAP.fill = -1; saveMap(); } drawGrounds(); drawPreview(); drawFrames(); };
     b.oncontextmenu = function (e) { S.ground = g; drawGrounds(); drawPreview(); drawFrames(); groundMenu(e, g); };
     box.appendChild(b);
   });
@@ -6627,6 +6773,23 @@ $('bAddRef').onclick = function () { addRefSprite($('refDraft').value); $('refDr
 $('refDraft').onkeydown = function (e) { if (e.key === 'Enter') { addRefSprite(this.value); this.value = ''; } };
 $('bRefPng').onclick = function () { pickArt(function (all) { all.forEach(function (d) { addRefPng(d.label, d.uri); }); }); };
 $('bGround').onclick = function (e) { groundMenu(e, S.ground); };
+$('bPaintGround').onclick = function () { editGround(!groundEditing); };
+$('bGroundFill').onclick = function () { mapStep(); MAP.at = {}; MAP.fill = mapTileNo(groundBrush); saveMap(); drawPreview(); };
+$('bGroundClear').onclick = function () { mapStep(); MAP.at = {}; MAP.fill = -1; saveMap(); drawPreview(); };
+$('bGroundUndo').onclick = function () {
+  if (!mapUndo.length) { say('Nothing painted to undo'); return; }
+  var was = JSON.parse(mapUndo.pop());
+  MAP.tiles = was.tiles; MAP.at = was.at; MAP.fill = was.fill; saveMap(); drawPreview();
+};
+$('bGroundAdd').onclick = function () {
+  pickArt(function (all) {
+    var add = [].concat.apply([], all.map(cutTiles)).filter(function (u) { return u && MAP.mine.indexOf(u) < 0; });
+    MAP.mine = add.concat(MAP.mine).slice(0, 256);
+    if (add.length) groundBrush = add[0];
+    saveMap(); drawGroundTiles(); $('groundTiles').scrollTop = 0;
+    say(add.length ? 'Added ' + add.length + (add.length === 1 ? ' tile' : ' tiles') : 'Those tiles are in the palette already', 'good');
+  });
+};
 $('refFile').onchange = function (e) {
   var files = Array.prototype.slice.call(e.target.files), then = artFor;
   e.target.value = ''; artFor = null;

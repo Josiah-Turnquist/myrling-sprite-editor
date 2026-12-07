@@ -436,6 +436,10 @@ hero, and a wild ogre.
 - **Click a creature** on the strip to put another in its place, from a PNG or any open
   sprite; it stands as big as the one it replaces. **Edit references** adds and removes
   them and sets how big each stands. Your list is kept in the browser.
+- **Edit**, beside the ground swatches, paints the ground tile by tile. Pick from the
+  game's terrain, any open terrain sprite or tilesheet, or PNGs you add (a sheet is cut into
+  16 pixel tiles), then drag on the preview. Right drag erases, Fill covers it all. What
+  you lay is kept.
 - **Click the ground** to use your own tiles for it, from PNGs or an open sprite. Several
   are scattered as variants, the way the game does, and on a tilesheet it is the row you
   are working on. Each ground keeps its own; right click a swatch does the same.
