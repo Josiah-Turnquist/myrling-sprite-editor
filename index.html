@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.07.4">
+<meta name="myrling-version" content="2026.12.07.5">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -685,7 +685,7 @@ if (location.hash === '#forget') {
           <button id="bRefPng" title="Pick a PNG file as a reference">PNG&hellip;</button>
           <button id="bGround" title="Use your own tiles for the ground">Ground&hellip;</button>
         </div>
-        <div class="hint" style="margin-top:6px">The number is how big it stands, times an ordinary creature. Add an open sprite by name, or pick a PNG.</div>
+        <div class="hint" style="margin-top:6px">The number is how big it stands; 1 is the same pixel size as yours. Add an open sprite by name, or pick a PNG.</div>
       </div>
       <div style="height:14px"></div>
     </div>
@@ -967,13 +967,10 @@ var GROUNDS = [
 ];
 
 // ---------- three of the game's own creatures, to stand next to yours ----------
-// unitsPerPixel is measured off the real game painter (art-live/art-meta.json). The hero
-// sits at 1.375, which is also what a creature with no measurement of its own is drawn at.
-var HERO_UPP = 1.375;
 var REFS = [
-  { id: 'rat', label: 'rat', upp: 16.5 / 16, png: 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA7ElEQVR4AexQKw7CUBDcViAJwaIKpsGToAgCVcEZEDg+ooojoCr4KAyaBFuFJiQ4VA0pBoPgAJjS2WZfKDThEWybzv5nsm9N+vPLBYh+vsHadaOB40Ry+0wBp9OM3iHEYxAwV0RSAkLiidjUrAoJNqc9jW4XCh/3uJP8EFECICdlUiTJ4SHklooIqWHbjKXvG0qAOxpmMZtSq9+lnucZGDexBgJdDMcTqtbbTAaHN4CIVSgjZ5zDK/tXIzV/d1Bk9FkAAYAmgBiE+WprCFDLgolDCLIGvtVSG2BYniOboAYgxzPRRy74EJCGrn8CAAD//5woi7IAAAAGSURBVAMAlU1YGVK3G/cAAAAASUVORK5CYII=' },
-  { id: 'hero', label: 'hero', upp: 22 / 16, png: 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABM0lEQVR4AYySP0vDUBTFT4O46+jmIPgHKgFxCA5+hA4OjkVQ4lLQ0amTo4KDBKdCETo4dHaQYMVBhYBQ3UScnGwnJ6HmXLiPx3tN05Af79z7zj1cSAIUPNv1dHRy+SNQF9jgBXS6DyMS12ZQXXgTqNkjbpAXoIZeeg8b7bunF6BDrrGo7wVcJU1Mwg32Ag7iJpR25w5Ea56lAa6hrPY2yLIXKBfnZyBa83QDA34am8bRMcJwYywctr3UskHS/QOJ6zv0GPrDCMQ0ckEPt1IkINqs5lfTv7OLDXz/LgsS8Pj0aqZ7rX3gsy2sDQ9BtA7n3o1PhQRowfM6HSAbrAjUxK7psQl2a1uVOP/vSdK6wep6ZN+XatmAIcqkCYbPL+3hq39rbBJgKkdwgNjtj+fTitbU/wAAAP//CguoqwAAAAZJREFUAwA0WbsRx8dGJgAAAABJRU5ErkJggg==' },
-  { id: 'ogre', label: 'ogre', upp: 38.4928 / 16, png: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEJklEQVR4nMVXS29TRxT+fDN+5wrjOAmP2gmERx2QCElRRUhRRVsWBZVWdNUdasUCVt3xByp1Uak7di2tQKxCUaoqi1aVEHLZIIcgKAkJSlKnJPEzTuzrR/y46Bznum4Izr2JEZ80msed8Tkz5/vOjIE3DFPvbucbdUAyMnnkuQJZWNW1hcZf+wnIwqpSbW9p/994bOE5nGbB7VQxbzLqgNBr3NF1HB9/fgkTd37CDsxXvwVScUSVHDw7dgPxsGrUCbGRYdrxma++4z4Zv3xMpi/VOen5MEYXgIF9Lfg9HkZDOCALq/rN+X61dZsNp70ODA9e5fFnsQxu3Z/g8v1QgOvJJQUDRw/g/LED2AzEWsNUXznXh7sPZqBki7g3PY9obBLDg4CanAI8LWzs51/DCDyYwEfdXtwbn4I9n90aCWVhVc/17GGDGj7r24fbwWeYiaW53/r2e9hrT6M8N8V9addehGcn+TsRcTMklGo7mvHIUg4+px03AuP8480WMzo9zbhw6gi+uHKdDVOhdrt3PxPQZDJVJbqpEKTI+yWoSqHIuxmLpdDZbEW2UELvThfeanPhx19u44z7BM52WTD2TwIjjx7xaeQWM/Bvd8Bus/BvBecWdatB1HZokWy2qt1uJ1zNNiTTOdjNTfztoNeFaGIZj29+jccA4stpKINX4SyVcNzrxsARH0YjefS0WQ05IdYbHFvMoHd1N0QyMh54GGIjBGq7tznRKi/gYLcffwZneFwzviUZpop5k6pWwnj2REVa1+6Osdw05ItldoYcI1B4fvtrgttPZ5PcJwnr4YNYb5CcoCNUmpr4qKNLOfT7WiBJEkYWssjmVtgQOUA1IVoqVceSSgG+iJ3XbekukFd3wNwQ/3Hj5NFO/HG/IkUCEZbSMZHXYRFM3v2+NjyNpzA+G6srT6med7Rw7WI6elLAB32dfNRU/B65mgcyK0WeNxmK4NPejsZexwTtmAlU/xuphGAtNP401IFoqcRGNdYTiA9UaqHlg9owNeQ9oALwez0IhZN87Fr8KVmlVwocBmK/BsqoFL96HBAwgEyhyMaJcBpq20RSOnpSyw93/t7QOMFQCFqdNjZI9wLVVBxmwX26L0ghXR0dfJPGlvO6flPSe/wXTx2Gr93FBqu3o9OGd3Ztx4WTfk7HCbWyWaopmelJxZIuNwG4ZSs+6fGirSbGxAOSoyZPSlrDgYesfb0QeieWy2Wu6ZqmhwrpPTi3yAqoldzQ6LShd4HQO5GkF1Ky7AAZ14w8SUDF6j2gsd4IJCOTv3z/0Etj5MiThMI3KKkEr8uBbG6F2U26Xw+UB0gNRiE2mqC9FTVkQvGXYqw9ZPr37OT+0Oj05l5Er4K/w801XUL18OG73bCYzUxEvRB6Jn07FKy26+2MjBtFQ/8d174f9C56AU4lBT+rEbw2AAAAAElFTkSuQmCC' }
+  { id: 'rat', label: 'rat', png: 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA7ElEQVR4AexQKw7CUBDcViAJwaIKpsGToAgCVcEZEDg+ooojoCr4KAyaBFuFJiQ4VA0pBoPgAJjS2WZfKDThEWybzv5nsm9N+vPLBYh+vsHadaOB40Ry+0wBp9OM3iHEYxAwV0RSAkLiidjUrAoJNqc9jW4XCh/3uJP8EFECICdlUiTJ4SHklooIqWHbjKXvG0qAOxpmMZtSq9+lnucZGDexBgJdDMcTqtbbTAaHN4CIVSgjZ5zDK/tXIzV/d1Bk9FkAAYAmgBiE+WprCFDLgolDCLIGvtVSG2BYniOboAYgxzPRRy74EJCGrn8CAAD//5woi7IAAAAGSURBVAMAlU1YGVK3G/cAAAAASUVORK5CYII=' },
+  { id: 'hero', label: 'hero', png: 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABM0lEQVR4AYySP0vDUBTFT4O46+jmIPgHKgFxCA5+hA4OjkVQ4lLQ0amTo4KDBKdCETo4dHaQYMVBhYBQ3UScnGwnJ6HmXLiPx3tN05Af79z7zj1cSAIUPNv1dHRy+SNQF9jgBXS6DyMS12ZQXXgTqNkjbpAXoIZeeg8b7bunF6BDrrGo7wVcJU1Mwg32Ag7iJpR25w5Ea56lAa6hrPY2yLIXKBfnZyBa83QDA34am8bRMcJwYywctr3UskHS/QOJ6zv0GPrDCMQ0ckEPt1IkINqs5lfTv7OLDXz/LgsS8Pj0aqZ7rX3gsy2sDQ9BtA7n3o1PhQRowfM6HSAbrAjUxK7psQl2a1uVOP/vSdK6wep6ZN+XatmAIcqkCYbPL+3hq39rbBJgKkdwgNjtj+fTitbU/wAAAP//CguoqwAAAAZJREFUAwA0WbsRx8dGJgAAAABJRU5ErkJggg==' },
+  { id: 'ogre', label: 'ogre', png: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEJklEQVR4nMVXS29TRxT+fDN+5wrjOAmP2gmERx2QCElRRUhRRVsWBZVWdNUdasUCVt3xByp1Uak7di2tQKxCUaoqi1aVEHLZIIcgKAkJSlKnJPEzTuzrR/y46Bznum4Izr2JEZ80msed8Tkz5/vOjIE3DFPvbucbdUAyMnnkuQJZWNW1hcZf+wnIwqpSbW9p/994bOE5nGbB7VQxbzLqgNBr3NF1HB9/fgkTd37CDsxXvwVScUSVHDw7dgPxsGrUCbGRYdrxma++4z4Zv3xMpi/VOen5MEYXgIF9Lfg9HkZDOCALq/rN+X61dZsNp70ODA9e5fFnsQxu3Z/g8v1QgOvJJQUDRw/g/LED2AzEWsNUXznXh7sPZqBki7g3PY9obBLDg4CanAI8LWzs51/DCDyYwEfdXtwbn4I9n90aCWVhVc/17GGDGj7r24fbwWeYiaW53/r2e9hrT6M8N8V9addehGcn+TsRcTMklGo7mvHIUg4+px03AuP8480WMzo9zbhw6gi+uHKdDVOhdrt3PxPQZDJVJbqpEKTI+yWoSqHIuxmLpdDZbEW2UELvThfeanPhx19u44z7BM52WTD2TwIjjx7xaeQWM/Bvd8Bus/BvBecWdatB1HZokWy2qt1uJ1zNNiTTOdjNTfztoNeFaGIZj29+jccA4stpKINX4SyVcNzrxsARH0YjefS0WQ05IdYbHFvMoHd1N0QyMh54GGIjBGq7tznRKi/gYLcffwZneFwzviUZpop5k6pWwnj2REVa1+6Osdw05ItldoYcI1B4fvtrgttPZ5PcJwnr4YNYb5CcoCNUmpr4qKNLOfT7WiBJEkYWssjmVtgQOUA1IVoqVceSSgG+iJ3XbekukFd3wNwQ/3Hj5NFO/HG/IkUCEZbSMZHXYRFM3v2+NjyNpzA+G6srT6med7Rw7WI6elLAB32dfNRU/B65mgcyK0WeNxmK4NPejsZexwTtmAlU/xuphGAtNP401IFoqcRGNdYTiA9UaqHlg9owNeQ9oALwez0IhZN87Fr8KVmlVwocBmK/BsqoFL96HBAwgEyhyMaJcBpq20RSOnpSyw93/t7QOMFQCFqdNjZI9wLVVBxmwX26L0ghXR0dfJPGlvO6flPSe/wXTx2Gr93FBqu3o9OGd3Ztx4WTfk7HCbWyWaopmelJxZIuNwG4ZSs+6fGirSbGxAOSoyZPSlrDgYesfb0QeieWy2Wu6ZqmhwrpPTi3yAqoldzQ6LShd4HQO5GkF1Ky7AAZ14w8SUDF6j2gsd4IJCOTv3z/0Etj5MiThMI3KKkEr8uBbG6F2U26Xw+UB0gNRiE2mqC9FTVkQvGXYqw9ZPr37OT+0Oj05l5Er4K/w801XUL18OG73bCYzUxEvRB6Jn07FKy26+2MjBtFQ/8d174f9C56AU4lBT+rEbw2AAAAAElFTkSuQmCC' }
 ];
 // the references that stand next to yours in the game size view. The game's own three
 // are the defaults; add your own from an open sprite or a PNG, drop any of them, and
@@ -990,7 +987,7 @@ var REF_LIST = (function () {
       return r;
     });
   } catch (e) { /* unreadable is the same as unset */ }
-  return REFS.map(function (r) { return { id: r.id, label: r.label, upp: r.upp, png: 'data:image/png;base64,' + r.png, builtin: true }; });
+  return REFS.map(function (r) { return { id: r.id, label: r.label, png: 'data:image/png;base64,' + r.png, builtin: true }; });
 })();
 var refImg = {};
 function loadRefImages() {
@@ -1050,10 +1047,77 @@ var GROUND_TILES = {
     'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAaElEQVR4nGMMM9P88O0HA24gwMWBrIDlw7cf1uqyP37/YSAC/Przl4WBgeHrz98//xCl4feff0wMJAKmwanhwasPNLZBQUyAxjaQBOigQYCLgyQNoNQqJMSPmVp/fP+JJsLByf7rzx8ADxgn2+TpNHIAAAAASUVORK5CYII=',
     'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAk0lEQVR4nL2SwQrCMAyG41xdVhACnsSTnj35EL7/o/TUtU1TxtYxRK3Qw/wOgUC/hJR/97xfYYY0AoCxjjQa66BACwCP29lzzP3ldFzrJxxTSxqt5xClNPIVFml+bP9KU/Ua/iLQ/JsVgqk9mjbfAJVsL0xZGnwIMeW+79Tgue9UUTDWodqzLEJOYYiChynIb7CkEfmANzwaLxGFAAAAAElFTkSuQmCC'] }
 };
+// A ground tile is { u, src }: its picture, and where that came from, so that while the
+// sprite is open the ground shows it as it is now, and the picture is brought up to date
+// as it changes. src is { id, f } for a frame of an open sprite or { file } for a PNG by
+// name (the game's own tiles too: open grass-2.png and the grass follows), with
+// { cx, cy, cw, ch } for a cell of either.
+var TILE_FILES = { grass: 'grass', dirt: 'path', stone: 'cobble', sand: 'sand', snow: 'snow', ash: 'volcanic', floor: 'dungeon_floor_hollow' };
+var GAME_SRC = {};   // the game's own pictures, back to the file each is
 Object.keys(GROUND_TILES).forEach(function (k) {
-  GROUND_TILES[k].pngs = GROUND_TILES[k].pngs.map(function (b) { return 'data:image/png;base64,' + b; });
+  GROUND_TILES[k].tiles = GROUND_TILES[k].pngs.map(function (b, i) {
+    var t = { u: 'data:image/png;base64,' + b, src: { file: TILE_FILES[k] + '-' + i + '.png' } };
+    GAME_SRC[t.u] = t.src;
+    return t;
+  });
 });
-// Your own tiles for any of the grounds, by its id: { pngs, colour }, the pictures being
+// a kept tile, checked: anything off is dropped, and one kept before tiles had a source
+// gets it back if it is the game's
+function readTile(k) {
+  if (typeof k === 'string') k = { u: k };
+  if (!k || !isImageData(k.u)) return null;
+  var s = k.src, src = null;
+  if (s && (typeof s.id === 'string' || typeof s.file === 'string')) {
+    src = {};
+    ['id', 'file'].forEach(function (n) { if (typeof s[n] === 'string') src[n] = s[n]; });
+    ['f', 'cx', 'cy', 'cw', 'ch'].forEach(function (n) { if (s[n] >= 0 && s[n] < 4096) src[n] = Math.floor(s[n]); });
+  }
+  return { u: k.u, src: src || GAME_SRC[k.u] || null };
+}
+function readTiles(l) { return (Array.isArray(l) ? l : []).map(readTile).filter(Boolean); }
+function packTiles(l) { return l.map(function (t) { return { u: t.u, src: t.src }; }); }
+function sameTile(a, b) { return !!a && !!b && (a.src && b.src ? JSON.stringify(a.src) === JSON.stringify(b.src) : a.u === b.u); }
+// the open sprites tiles can come from, looked up once a drawing of the preview
+var LIVE = null;
+function findLive() {
+  LIVE = { id: {}, file: {} };
+  S.sprites.forEach(function (s) {
+    if (s.tid) LIVE.id[s.tid] = s;
+    if (sheetOf(s) || s.family === 'terrain') frameNames(s, s.key, true).forEach(function (n, i) { if (!LIVE.file[n]) LIVE.file[n] = { s: s, i: i }; });
+  });
+}
+// the tile as its sprite has it this moment, on a canvas, or null when that is not open
+function liveTile(t) {
+  if (!t || !t.src || !LIVE) return null;
+  if (t.seen === LIVE) return t.now;
+  t.seen = LIVE; t.now = null;
+  var c = t.src, s = LIVE.id[c.id], i = c.f || 0;
+  if (!s && LIVE.file[c.file]) { s = LIVE.file[c.file].s; i = LIVE.file[c.file].i; }
+  var f = s && s.frames[i];
+  if (!f) return null;
+  var w = s.w, h = s.h, px = f;
+  if (c.cw) {
+    // by the sprite's own grid when it is ruled alike, or counted off from the corner
+    var g = sheetOf(s), on = g && g.cw === c.cw && g.ch === c.ch ? s : { w: s.w, h: s.h, sheet: { cw: c.cw, ch: c.ch, gap: 0, ox: 0, oy: 0 } };
+    if (c.cx >= sheetCols(on) || c.cy >= sheetRows(on)) return null;
+    px = cellPixels(on, f, c.cx, c.cy); w = c.cw; h = c.ch;
+  }
+  var k = t.canvas || (t.canvas = document.createElement('canvas'));
+  k.width = w; k.height = h;
+  k.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0);
+  return (t.now = k);
+}
+// what to draw for a tile: live, or its kept picture, or null until that has loaded
+function tilePic(t) { return t ? liveTile(t) || mapImage(t.u) : null; }
+// one map square of a tile. A picture bigger than a square carries on into the next ones
+// rather than being squeezed, so its pixels stay the size of everyone else's
+function drawSquare(im, tx, ty, size) {
+  var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, T = TILE_IN_PIXELS, px = size / T;
+  var sx = (tx % Math.max(1, Math.floor(w / T))) * T, sy = (ty % Math.max(1, Math.floor(h / T))) * T;
+  var sw = Math.min(T, w - sx), sh = Math.min(T, h - sy);
+  pctx.drawImage(im, sx, sy, sw, sh, tx * size, ty * size, sw * px, sh * px);
+}
+// Your own tiles for any of the grounds, by its id: { tiles, colour }, the tiles being
 // variants scattered as the game scatters them, and the colour their average, for whatever
 // needs the ground as one colour. The same checks as the references: pictures only.
 var GROUND_KEY = 'myrling-ground-v1';
@@ -1062,8 +1126,8 @@ var GROUND_ART = (function () {
   try {
     var kept = JSON.parse(window.localStorage.getItem(GROUND_KEY) || '{}') || {};
     GROUNDS.forEach(function (g) {
-      var a = kept[g.id], pngs = a && Array.isArray(a.pngs) ? a.pngs.filter(isImageData).slice(0, 16) : [];
-      if (pngs.length) out[g.id] = { pngs: pngs, colour: /^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : g.tiles[0] };
+      var a = kept[g.id], tiles = a ? readTiles(a.tiles || a.pngs).slice(0, 16) : [];
+      if (tiles.length) out[g.id] = { tiles: tiles, colour: /^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : g.tiles[0] };
     });
   } catch (e) { /* unreadable is the same as unset */ }
   return out;
@@ -1079,12 +1143,14 @@ var MAP = (function () {
   var m = { tiles: [], at: {}, fill: -1, mine: [] };
   try {
     var k = JSON.parse(window.localStorage.getItem(MAP_KEY) || '{}') || {};
-    if (Array.isArray(k.tiles) && k.tiles.every(isImageData)) {
-      m.tiles = k.tiles;
-      Object.keys(k.at || {}).forEach(function (p) { if (/^\d+,\d+$/.test(p) && m.tiles[k.at[p]]) m.at[p] = k.at[p]; });
-      if (m.tiles[k.fill]) m.fill = k.fill;
+    // all or none: a tile dropped from the middle would shift what every number means
+    var tiles = readTiles(k.tiles);
+    if (Array.isArray(k.tiles) && tiles.length === k.tiles.length) {
+      m.tiles = tiles;
+      Object.keys(k.at || {}).forEach(function (p) { if (/^\d+,\d+$/.test(p) && tiles[k.at[p]]) m.at[p] = k.at[p]; });
+      if (tiles[k.fill]) m.fill = k.fill;
     }
-    if (Array.isArray(k.mine)) m.mine = k.mine.filter(isImageData).slice(0, 256);
+    m.mine = readTiles(k.mine).slice(0, 256);
   } catch (e) { /* unreadable is the same as unset */ }
   return m;
 })();
@@ -1102,11 +1168,11 @@ function groundPick(tx, ty, n, base) {
   var at = (h % 10000) / 10000;
   return at < base ? 0 : 1 + Math.min(n - 2, Math.floor((at - base) / (1 - base) * (n - 1)));
 }
-// the pictures, loaded the first time they are wanted; null until every one is in
+// the pictures to lay; null until every one is in
 function groundImages(g) {
   var a = groundArt(g);
-  if (!a.imgs) a.imgs = a.pngs.map(function (u) { var i = new Image(); i.onload = function () { drawPreview(); }; i.src = u; return i; });
-  return a.imgs.every(function (i) { return i.complete && i.naturalWidth; }) ? a.imgs : null;
+  var pics = a.tiles.map(tilePic);
+  return pics.every(Boolean) ? pics : null;
 }
 
 // how many screen pixels one drawn pixel is. The game runs at 2, 3 and 4; games that
@@ -2998,6 +3064,9 @@ function requestCanvas() {
   canvasRaf = requestAnimationFrame(function () {
     canvasRaf = 0;
     paintCanvas();
+    // the preview follows the stroke, so a tile being drawn changes on the ground as you
+    // draw it; a big picture waits for the stroke to end
+    if ((drag || sprayTimer) && !isHeavy(spr())) drawPreview();
   });
 }
 function redraw() {
@@ -3176,6 +3245,7 @@ function closeSprite(i) {
   if (closeArmTimer) clearTimeout(closeArmTimer);
   closeArmed = null;
   var gone = S.sprites[i].key;
+  freshenTiles();   // the ground keeps what it looked like last
   S.sprites.splice(i, 1);
   selectSprite(Math.min(S.si >= i ? S.si - (S.si === i ? 0 : 1) : S.si, S.sprites.length - 1));
   scheduleSave();
@@ -3971,13 +4041,10 @@ function fallbackCopy(t, done) {
 // it the size a player actually sees, on the game's own ground, next to three creatures
 // already in the game.
 //
-// The one number behind all of it: the game draws 1.375 world units per drawn pixel for
-// an ordinary creature, and one map tile is 32 units. So a tile is 23.3 drawn pixels
-// across, and a 16 pixel creature is about two thirds of a tile. A creature with no
-// measurement of its own is drawn to fill its box, which is the same size whatever grid
-// it was drawn on, so a 32 pixel drawing is not a bigger creature, only a finer one.
+// The one number behind all of it: every drawn pixel is the same size on screen, whoever
+// it belongs to, and a map tile is 16 of them (the game's "one pixel size", v3.817).
 // =====================================================================================
-var TILE_IN_PIXELS = 32 / HERO_UPP;   // 23.27 drawn pixels to a map tile
+var TILE_IN_PIXELS = 16;   // a map tile is 16 drawn pixels, the same size as everyone else's
 
 function groundTile(g, tx, ty) {
   var h = ((tx * 73856093) ^ (ty * 19349663)) >>> 0;
@@ -3985,23 +4052,19 @@ function groundTile(g, tx, ty) {
 }
 function paintGround(g, W, H, tile) {
   paintBaseGround(g, W, H, tile);
-  // each tile ends where the next begins, so rounding never leaves a hairline between two
   for (var ty = 0; ty * tile < H; ty++) for (var tx = 0; tx * tile < W; tx++) {
-    var n = MAP.at[tx + ',' + ty], l = Math.round(tx * tile), u = Math.round(ty * tile);
-    var w = Math.round((tx + 1) * tile) - l, h = Math.round((ty + 1) * tile) - u;
-    var im = mapTile(n === undefined ? MAP.fill : n);
-    if (im) pctx.drawImage(im, l, u, w, h);
-    if (groundEditing) { pctx.strokeStyle = 'rgba(255,255,255,.22)'; pctx.lineWidth = 1; pctx.strokeRect(l + .5, u + .5, w, h); }
+    var n = MAP.at[tx + ',' + ty], im = tilePic(MAP.tiles[n === undefined ? MAP.fill : n]);
+    if (im) drawSquare(im, tx, ty, tile);
+    if (groundEditing) { pctx.strokeStyle = 'rgba(255,255,255,.22)'; pctx.lineWidth = 1; pctx.strokeRect(tx * tile + .5, ty * tile + .5, tile, tile); }
   }
 }
-function mapTile(n) { return n >= 0 && MAP.tiles[n] ? mapImage(MAP.tiles[n]) : null; }
 function paintBaseGround(g, W, H, tile) {
   var light = isLight(groundColour(g)), art = groundImages(g);
   if (art) {
-    // each tile ends where the next begins, so rounding never leaves a hairline between two
     for (var ay = 0; ay * tile < H; ay++) for (var ax = 0; ax * tile < W; ax++) {
-      var l = Math.round(ax * tile), u = Math.round(ay * tile);
-      pctx.drawImage(art[groundPick(ax, ay, art.length, groundArt(g).base)], l, u, Math.round((ax + 1) * tile) - l, Math.round((ay + 1) * tile) - u);
+      // a picture two squares wide is one variant over both of them
+      var k = Math.max(1, Math.floor((art[0].naturalWidth || art[0].width) / TILE_IN_PIXELS));
+      drawSquare(art[groundPick(Math.floor(ax / k), Math.floor(ay / k), art.length, groundArt(g).base)], ax, ay, tile);
     }
     return;
   }
@@ -4029,7 +4092,7 @@ function paintBaseGround(g, W, H, tile) {
 }
 // the game lays two black ellipses under an ordinary creature; this is both of them
 function paintShadow(cx, base, w) {
-  var u = S.scale / HERO_UPP;  // screen pixels to one world unit
+  var u = S.scale / 2;  // screen pixels to one world unit
   pctx.fillStyle = 'rgba(0,0,0,0.30)';
   pctx.beginPath(); pctx.ellipse(cx, base + u, w / 2, 3 * u, 0, 0, 6.2832); pctx.fill();
   pctx.fillStyle = 'rgba(0,0,0,0.34)';
@@ -4428,11 +4491,18 @@ function drawPreview() {
   var s = spr();
   var W = pv.clientWidth || 296;
   var scale = S.scale;
-  var mine = 16 * scale;                    // a creature is this big whatever grid it uses
-  var tallest = REF_LIST.reduce(function (a, r) { return Math.max(a, +r.upp || HERO_UPP); }, HERO_UPP);
+  // every drawn pixel is one size, the ground's included, as the game draws them. Only a
+  // picture too big for the strip is shrunk to fit it, and the note says so
+  // terrain is under the creatures, not one of them: it shows in the ground it is laid in
+  var stands = !s || !(sheetOf(s) || s.family === 'terrain');
+  var mineFit = s && stands ? Math.min(1, (W - 12) / (s.w * scale), 280 / (s.h * scale)) : 1;
+  var tallest = Math.max(s && stands ? s.h * scale * mineFit : 16 * scale, REF_LIST.reduce(function (a, r) {
+    var i = refImg[r.id];
+    return Math.max(a, (i && i.naturalHeight || 16) * scale * refSize(r));
+  }, 0));
   var mode = previewMode();
   // the board sets its own height, so a whole little map fits rather than being cropped
-  var H = mode === 'board' && s ? Math.round(boardHeight(s)) : Math.round(Math.max(120, Math.min(320, 16 * scale * tallest + 40)));
+  var H = mode === 'board' && s ? Math.round(boardHeight(s)) : Math.round(Math.max(120, Math.min(320, tallest + 40)));
   var dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
   PV_DPR = dpr;
   pv.style.height = H + 'px';
@@ -4441,6 +4511,7 @@ function drawPreview() {
   pctx.imageSmoothingEnabled = false;
 
   var g = S.ground, tile = TILE_IN_PIXELS * scale;
+  findLive();
   paintGround(g, W, H, tile);
 
   drawGroundTiles();
@@ -4459,12 +4530,12 @@ function drawPreview() {
   var base = H - 20;   // the line every creature's feet stand on
 
   // who is on the strip: your references, with yours in the middle
-  var cast = REF_LIST.map(function (r) { return { ref: r, w: Math.round(mine * (+r.upp || HERO_UPP) / HERO_UPP) }; });
-  cast.splice(Math.floor(cast.length / 2), 0, { ref: null, w: mine, label: 'yours' });
+  var cast = REF_LIST.map(function (r) { var i = refImg[r.id]; return { ref: r, w: Math.round((i && i.naturalWidth || 16) * scale * refSize(r)) }; });
+  if (stands) cast.splice(Math.floor(cast.length / 2), 0, { ref: null, w: Math.round((s ? s.w : 16) * scale * mineFit), label: 'yours' });
   var gap = 8;
   var width = function (list) { return list.reduce(function (a, c) { return a + c.w; }, 0) + gap * (list.length - 1); };
   // when there is not room for everyone, the references leave from the ends, never yours
-  while (cast.length > 1 && width(cast) > W - 12) {
+  while (cast.length > 1 && width(cast) > W - 12) {   // with terrain open there is no yours, and they leave from the right
     var last = cast.length - 1;
     if (cast[last].ref) cast.splice(last, 1);
     else if (cast[0].ref) cast.splice(0, 1);
@@ -4502,11 +4573,12 @@ function drawPreview() {
   pctx.textAlign = 'left';
 
   var note = scale + ' screen pixel' + (scale === 1 ? '' : 's') + ' to a drawn pixel \u2014 the size a player actually sees.';
-  if (s && s.w !== 16) note += ' A ' + s.w + ' pixel drawing lands the same size on screen as a 16 pixel one, just finer or coarser.';
+  if (mineFit < 1) note += ' Yours is too big for this strip at that size, so it is shrunk to fit.';
   $('pvNote').textContent = note;
 }
 // the reference list, in edit mode
 var refsEditing = false;
+function refSize(r) { return r.x >= 0.25 && r.x <= 8 ? +r.x : 1; }
 function drawRefs() {
   $('refsEdit').style.display = refsEditing ? '' : 'none';
   $('bEditRefs').textContent = refsEditing ? 'Done' : 'Edit references';
@@ -4526,16 +4598,16 @@ function drawRefs() {
     var x = document.createElement('span'); x.className = 'x'; x.textContent = '\u00d7'; x.title = 'Remove this reference';
     asButton(x, 'Remove ' + r.label);
     x.onclick = function () { REF_LIST.splice(i, 1); saveRefs(); drawRefs(); drawPreview(); say('Removed ' + r.label + ' from the references', 'good'); };
-    // how big it stands: 1 is an ordinary creature, as yours is drawn
+    // how big it stands: 1 is the same pixel size as yours
     var big = document.createElement('input');
     big.type = 'number'; big.min = 0.25; big.max = 8; big.step = 0.25; big.style.width = '56px';
-    big.value = Math.round((+r.upp || HERO_UPP) / HERO_UPP * 100) / 100;
-    big.title = 'How big it stands, times an ordinary creature';
+    big.value = refSize(r);
+    big.title = 'How big it stands: 1 is its own pixel size, the same as yours';
     big.setAttribute('aria-label', 'Size of ' + r.label);
     big.oninput = function () {
       var v = parseFloat(this.value);
       if (!(v >= 0.25 && v <= 8)) return;
-      r.upp = HERO_UPP * v; saveRefs(); drawPreview();
+      r.x = v; saveRefs(); drawPreview();
     };
     row.appendChild(img); row.appendChild(nm); row.appendChild(sz); row.appendChild(big); row.appendChild(x);
     box.appendChild(row);
@@ -4552,7 +4624,7 @@ function addRefSprite(name) {
 // a new reference, or with `at` one that takes another's place and stands as big as it did
 function addRefPng(label, png, at) {
   var i = at ? REF_LIST.indexOf(at) : -1;
-  var r = { id: 'u' + Date.now() + Math.random().toString(36).slice(2, 6), label: cleanName(label) || 'ref', upp: i >= 0 ? at.upp : HERO_UPP, png: png };
+  var r = { id: 'u' + Date.now() + Math.random().toString(36).slice(2, 6), label: cleanName(label) || 'ref', x: i >= 0 ? refSize(at) : 1, png: png };
   if (i >= 0) { REF_LIST[i] = r; delete refImg[at.id]; } else REF_LIST.push(r);
   var kept = saveRefs(); loadRefImages(); drawRefs(); drawPreview();
   var what = i >= 0 ? r.label + ' stands in for ' + at.label : r.label + ' stands next to yours';
@@ -4569,13 +4641,11 @@ function setGround(g, pics, from) {
       for (var i = 0; i < d.px.length; i += 4) if (d.px[i + 3] > 127) { sum[0] += d.px[i]; sum[1] += d.px[i + 1]; sum[2] += d.px[i + 2]; n++; }
     });
     GROUND_ART[g.id] = {
-      pngs: pics.map(function (d) { return rawCanvas({ w: d.w, h: d.h, frames: [d.px] }, 0).toDataURL('image/png'); }),
+      tiles: pics.map(function (d) { return { u: tileURI(d.px, d.w, d.h), src: d.src || (d.file ? { file: d.file } : null) }; }),
       colour: n ? rgb2hex(sum.map(function (v) { return Math.round(v / n); })) : g.tiles[0]
     };
   } else delete GROUND_ART[g.id];
-  var kept = {}, fits = true;
-  Object.keys(GROUND_ART).forEach(function (k) { kept[k] = { pngs: GROUND_ART[k].pngs, colour: GROUND_ART[k].colour }; });
-  try { window.localStorage.setItem(GROUND_KEY, JSON.stringify(kept)); } catch (e) { fits = false; }
+  var fits = keepGrounds();
   drawGrounds(); drawFrames(); drawPreview();
   if (!pics) say(g.name + ' is the game\u2019s own again', 'good');
   else say(g.name + ' is ' + from + ' now' + (pics.length > 1 ? ', ' + pics.length + ' variants' : '') +
@@ -4583,11 +4653,38 @@ function setGround(g, pics, from) {
 }
 // what an open sprite is as ground: its frames, or on a sheet the row being worked on
 function groundFrom(s) {
-  var g = sheetOf(s), c = g && curCell(s), f = s.frames[s.cur];
-  if (!c) return s.frames.map(function (x) { return { w: s.w, h: s.h, px: x }; });
+  var g = sheetOf(s), c = g && curCell(s), f = s.frames[s.cur], id = tileId(s);
+  if (!c) return s.frames.map(function (x, i) { return { w: s.w, h: s.h, px: x, src: { id: id, f: i } }; });
   var out = [];
-  for (var cx = 0; cx < sheetCols(s); cx++) if (!cellEmpty(s, f, cx, c.cy)) out.push({ w: g.cw, h: g.ch, px: cellPixels(s, f, cx, c.cy) });
+  for (var cx = 0; cx < sheetCols(s); cx++) if (!cellEmpty(s, f, cx, c.cy)) {
+    out.push({ w: g.cw, h: g.ch, px: cellPixels(s, f, cx, c.cy), src: { id: id, f: s.cur, cx: cx, cy: c.cy, cw: g.cw, ch: g.ch } });
+  }
   return out;
+}
+// a sprite's own mark, for tiles taken from it: its name can change. The file it came from
+// goes with it, so the tiles find it again when that is opened another day
+function tileId(s) { return s.tid || (s.tid = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)); }
+function keepGrounds() {
+  var kept = {};
+  Object.keys(GROUND_ART).forEach(function (k) { kept[k] = { tiles: packTiles(GROUND_ART[k].tiles), colour: GROUND_ART[k].colour }; });
+  try { window.localStorage.setItem(GROUND_KEY, JSON.stringify(kept)); return true; } catch (e) { return false; }
+}
+// the kept pictures caught up with the sprites they come from: with every save of the
+// work, and before a sprite is closed
+function freshenTiles() {
+  var fresh = function (list) {
+    return list.reduce(function (any, t) {
+      var c = liveTile(t), u = c && c.toDataURL('image/png');
+      if (!u || u === t.u) return any;
+      t.u = u;
+      return true;
+    }, false);
+  };
+  findLive();
+  var own = Object.keys(GROUND_ART).reduce(function (any, k) { return fresh(GROUND_ART[k].tiles) || any; }, false);
+  var map = fresh(MAP.tiles), mine = fresh(MAP.mine);
+  if (own) { keepGrounds(); drawGrounds(); }
+  if (map || mine) saveMap();
 }
 // the PNG picker, for whichever of these asked: hands over every picture that could be read
 var artFor = null;
@@ -4615,29 +4712,43 @@ function saveMap() {
   Object.keys(MAP.at).forEach(function (p) { MAP.at[p] = keep(MAP.at[p]); });
   if (MAP.fill >= 0) MAP.fill = keep(MAP.fill);
   MAP.tiles = used;
-  try { window.localStorage.setItem(MAP_KEY, JSON.stringify(MAP)); }
+  try { window.localStorage.setItem(MAP_KEY, JSON.stringify({ tiles: packTiles(MAP.tiles), at: MAP.at, fill: MAP.fill, mine: packTiles(MAP.mine) })); }
   catch (e) { say('The browser has no room to keep the ground for next time', 'bad'); }
 }
 function mapStep() {
-  mapUndo.push(JSON.stringify({ tiles: MAP.tiles, at: MAP.at, fill: MAP.fill }));
+  mapUndo.push(JSON.stringify({ tiles: packTiles(MAP.tiles), at: MAP.at, fill: MAP.fill }));
   if (mapUndo.length > 50) mapUndo.shift();
 }
-function mapTileNo(u) { var n = MAP.tiles.indexOf(u); return n >= 0 ? n : MAP.tiles.push(u) - 1; }
+function mapTileNo(t) {
+  for (var i = 0; i < MAP.tiles.length; i++) if (sameTile(MAP.tiles[i], t)) return i;
+  return MAP.tiles.push({ u: t.u, src: t.src }) - 1;
+}
 function tileURI(px, w, h) { return rawCanvas({ w: w, h: h, frames: [px] }, 0).toDataURL('image/png'); }
-// a picture as tiles: a sheet of 16s is cut up, and 32 square is taken as one finer tile
+// a picture from a file as tiles: a sheet of 16s is cut up, and 32 square is one big tile
 function cutTiles(d) {
-  if (d.w % 16 || d.h % 16 || (d.w <= 32 && d.h <= 32 && d.w === d.h)) return [d.px ? tileURI(d.px, d.w, d.h) : ''];
-  var s = { w: d.w, h: d.h, sheet: { cw: 16, ch: 16, gap: 0, ox: 0, oy: 0 } }, out = [];
+  if (d.w % 16 || d.h % 16 || (d.w <= 32 && d.w === d.h)) return [{ u: tileURI(d.px, d.w, d.h), src: { file: d.file } }];
+  return sheetTiles({ w: d.w, h: d.h, sheet: { cw: 16, ch: 16, gap: 0, ox: 0, oy: 0 } }, d.px, { file: d.file });
+}
+function sheetTiles(s, f, from) {
+  var g = s.sheet, out = [];
   for (var y = 0; y < sheetRows(s); y++) for (var x = 0; x < sheetCols(s); x++) {
-    if (out.length < 256 && !cellEmpty(s, d.px, x, y)) out.push(tileURI(cellPixels(s, d.px, x, y), 16, 16));
+    if (out.length < 256 && !cellEmpty(s, f, x, y)) out.push({ u: tileURI(cellPixels(s, f, x, y), g.cw, g.ch), src: Object.assign({}, from, { cx: x, cy: y, cw: g.cw, ch: g.ch }) });
   }
   return out;
+}
+// a sprite as tiles: its cells, or its frames. A sprite from one file says which, so its
+// tiles find it again when that file is next opened
+function spriteTiles(s) {
+  var id = tileId(s), files = s.opened ? frameNames(s, s.key, true) : [];
+  var from = function (i) { return files[i] ? { id: id, file: files[i], f: i } : { id: id, f: i }; };
+  if (sheetOf(s)) return sheetTiles(s, s.frames[s.cur], from(s.cur));
+  return s.frames.map(function (x, i) { return { u: tileURI(x, s.w, s.h), src: from(i) }; });
 }
 // the palette: what is open and drawn as terrain, your added tiles, then the game's own
 function drawGroundTiles() {
   if (!groundEditing) return;
   var open = S.sprites.filter(function (s) { return (sheetOf(s) || s.family === 'terrain') && !isHeavy(s); });
-  var sig = open.map(function (s) { return s.key + ':' + (s._rev || 0) + ':' + JSON.stringify(sheetOf(s) || 0); }).join('|') + '#' + MAP.mine.length + '#' + groundBrush;
+  var sig = open.map(function (s) { return s.key + ':' + (s._rev || 0) + ':' + JSON.stringify(sheetOf(s) || 0); }).join('|') + '#' + MAP.mine.length + '#' + (groundBrush ? groundBrush.u.length + JSON.stringify(groundBrush.src) : '');
   if (sig === groundSig) return;
   groundSig = sig;
   var box = $('groundTiles'), top = box.scrollTop, fk = focusMark(box);
@@ -4646,31 +4757,31 @@ function drawGroundTiles() {
     if (!tiles.length) return;
     var l = document.createElement('div'), r = document.createElement('div');
     l.className = 'lab'; l.textContent = name; r.className = 'tl';
-    tiles.forEach(function (u, i) {
-      var im = new Image();
-      im.src = u; im.className = u === groundBrush ? 'on' : ''; im.title = name + ' ' + i; im.draggable = false;
+    tiles.forEach(function (t, i) {
+      var im = new Image(), now = liveTile(t);
+      im.src = now ? now.toDataURL('image/png') : t.u; im.className = sameTile(t, groundBrush) ? 'on' : ''; im.title = name + ' ' + i; im.draggable = false;
       asButton(im, name + ' ' + i);
-      im.onclick = function () { groundBrush = u; drawGroundTiles(); };
+      im.onclick = function () { groundBrush = t; drawGroundTiles(); };
       r.appendChild(im);
     });
     box.appendChild(l); box.appendChild(r);
   }
   open.forEach(function (s) {
-    var g = sheetOf(s), f = s.frames[s.cur], out = [];
-    if (!g) out = s.frames.map(function (x) { return tileURI(x, s.w, s.h); });
-    else for (var y = 0; y < sheetRows(s); y++) for (var x = 0; x < sheetCols(s); x++) {
-      if (out.length < 256 && !cellEmpty(s, f, x, y)) out.push(tileURI(cellPixels(s, f, x, y), g.cw, g.ch));
-    }
-    group(s.key, out);
+    var own = spriteTiles(s);
+    // a tile painted before tiles knew their source finds it by looking the same
+    MAP.tiles.concat(MAP.mine).forEach(function (m) {
+      if (!m.src) own.some(function (t) { if (t.u === m.u) m.src = t.src; return !!m.src; });
+    });
+    group(s.key, own);
   });
   group('Added', MAP.mine);
-  GROUNDS.forEach(function (g) { group(g.name, groundArt(g).pngs); });
+  GROUNDS.forEach(function (g) { group(g.name, groundArt(g).tiles); });
   box.scrollTop = top;
   focusBack(box, fk);
 }
 function editGround(on) {
   groundEditing = on;
-  if (on) { groundSig = ''; if (!groundBrush) groundBrush = groundArt(GROUNDS[1]).pngs[0]; if (previewMode() !== 'cast') setPreviewMode('cast'); }
+  if (on) { groundSig = ''; if (!groundBrush) groundBrush = groundArt(GROUNDS[1]).tiles[0]; if (previewMode() !== 'cast') setPreviewMode('cast'); }
   $('groundEdit').style.display = on ? '' : 'none';
   $('bPaintGround').textContent = on ? 'Done' : 'Edit';
   $('bPaintGround').className = on ? 'on' : '';
@@ -4791,6 +4902,7 @@ function saveStore() {
   // instead says otherwise; writing over it at the next stroke was losing it unasked
   if (S.store.stuck) { saveTimer = null; drawKept(); return; }
   if (restoring) { saveTimer = setTimeout(saveStore, 500); return; }
+  freshenTiles();
   saveTimer = null;
   var kept = [], skipped = [];
   S.sprites.forEach(function (s) { (s.w * s.h > KEEP_PX ? skipped : kept).push(s); });
@@ -4803,6 +4915,7 @@ function saveStore() {
         key: s.key, family: s.family, w: s.w, h: s.h, bytes: s.bytes || [],
         tilePitch: s.tilePitch || 0, sheet: sheetOf(s) || null,
         cellPitch: s.cellPitch || 0, cur: s.cur || 0,
+        tid: s.tid || '', opened: !!s.opened,
         files: s.keepNames ? s.frames.map(function (f) { return f.file || ''; }) : null, fileKey: s.keepNames ? s.fileKey : '',
         sheetCur: s.sheetCur ? { cx: s.sheetCur.cx, cy: s.sheetCur.cy } : null,
         board: s.board && s.board.cols ? { cols: s.board.cols, rows: s.board.rows, cells: (s.board.cells || []).map(function (c) { return c ? { cx: c.cx, cy: c.cy } : null; }) } : null,
@@ -4907,6 +5020,8 @@ function loadStore() {
         // to encode every frame of every sprite in one long go (157 ms for forty sprites)
         s._kept = frames.map(function (f, j) { var k = frameHash(s, f); return k ? { k: k, u: uris[j] } : null; });
         s.bytes = Array.isArray(rec.bytes) ? rec.bytes : [];
+        if (typeof rec.tid === 'string' && /^t[a-z0-9]+$/.test(rec.tid)) s.tid = rec.tid;
+        if (rec.opened) s.opened = true;
         if (kf) { s.keepNames = true; s.fileKey = cleanName(rec.fileKey); }
         if (rec.tilePitch) s.tilePitch = rec.tilePitch;
         if (rec.sheet && rec.sheet.cw > 0) s.sheet = { cw: rec.sheet.cw, ch: rec.sheet.ch, gap: rec.sheet.gap || 0, ox: rec.sheet.ox || 0, oy: rec.sheet.oy || 0 };
@@ -5932,6 +6047,7 @@ function openGroups(groups, got) {
     });
     var s = makeSprite(key, first.w, first.h, g.items.map(function (d) { return d.px; }), familyOf(first) || typed);
     if (!plain) { s.fileKey = key; s.keepNames = !!g.keep; if (g.seq) s.places = g.items.map(function (d) { return d.file; }); }
+    s.opened = true;   // from files, so its tiles can be found by their names another day
     s.bytes = g.items.map(function (d) { return d.size || 0; });   // the size of each file as it arrived
     s.handles = g.items.map(function (d) { return d.handle; }).filter(Boolean);  // the files themselves, for Save over
     if (s.handles.length) rememberPlace(s.handles[0], null, s.handles[0].dir || '');
@@ -6476,7 +6592,7 @@ function drawGrounds() {
   box.innerHTML = '';
   GROUNDS.forEach(function (g) {
     var b = document.createElement('b');
-    b.style.background = 'center/cover url("' + groundArt(g).pngs[0] + '")';
+    b.style.background = 'center/cover url("' + groundArt(g).tiles[0].u + '")';
     b.style.imageRendering = 'pixelated';
     b.className = g.id === S.ground.id ? 'on' : '';
     b.title = g.name + '. Right click to use your own tiles';
@@ -6779,11 +6895,11 @@ $('bGroundClear').onclick = function () { mapStep(); MAP.at = {}; MAP.fill = -1;
 $('bGroundUndo').onclick = function () {
   if (!mapUndo.length) { say('Nothing painted to undo'); return; }
   var was = JSON.parse(mapUndo.pop());
-  MAP.tiles = was.tiles; MAP.at = was.at; MAP.fill = was.fill; saveMap(); drawPreview();
+  MAP.tiles = readTiles(was.tiles); MAP.at = was.at; MAP.fill = was.fill; saveMap(); drawPreview();
 };
 $('bGroundAdd').onclick = function () {
   pickArt(function (all) {
-    var add = [].concat.apply([], all.map(cutTiles)).filter(function (u) { return u && MAP.mine.indexOf(u) < 0; });
+    var add = [].concat.apply([], all.map(cutTiles)).filter(function (t) { return !MAP.mine.some(function (m) { return sameTile(m, t); }); });
     MAP.mine = add.concat(MAP.mine).slice(0, 256);
     if (add.length) groundBrush = add[0];
     saveMap(); drawGroundTiles(); $('groundTiles').scrollTop = 0;

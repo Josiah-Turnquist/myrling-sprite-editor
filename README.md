@@ -434,21 +434,23 @@ hero, and a wild ogre.
 - **Window** is how many screen pixels a drawn pixel gets: 1× to 8×. The game runs at
   2, 3 and 4; the bigger steps are for games that scale everything up. The choice is kept.
 - **Click a creature** on the strip to put another in its place, from a PNG or any open
-  sprite; it stands as big as the one it replaces. **Edit references** adds and removes
+  sprite. **Edit references** adds and removes
   them and sets how big each stands. Your list is kept in the browser.
 - **Edit**, beside the ground swatches, paints the ground tile by tile. Pick from the
   game's terrain, any open terrain sprite or tilesheet, or PNGs you add (a sheet is cut into
   16 pixel tiles), then drag on the preview. Right drag erases, Fill covers it all. What
-  you lay is kept.
+  you lay is kept, and while the sprite or file a tile came from is open the ground changes
+  as you draw on it.
 - **Click the ground** to use your own tiles for it, from PNGs or an open sprite. Several
   are scattered as variants, the way the game does, and on a tilesheet it is the row you
   are working on. Each ground keeps its own; right click a swatch does the same.
-- A 16 pixel creature is about two thirds of a map tile.
+- **Every drawn pixel is the same size**, yours, theirs and the ground's, as in the game. A
+  map tile is 16 pixels, so a 16 pixel creature is as wide as one and a 32 pixel one is two.
 - **Ground** switches between the realm's grass, dirt path, stone, sand, snow, burnt ground
   and dungeon floor, in the game's own tiles and laid the way it lays them.
 
-Drawing on a bigger grid does not make a creature bigger in the game, only finer. A new
-creature is drawn to fill its box, and the box is the same either way.
+A creature drawn on a bigger grid stands bigger, pixel for pixel, both here and in the
+game. Only a picture too big for the strip is shrunk to fit it.
 
 ### As tiles
 
