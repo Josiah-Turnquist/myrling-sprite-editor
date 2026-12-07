@@ -373,6 +373,10 @@ colour when you would rather judge a silhouette — black, white, mid grey, the 
 transparency magenta, or any colour you pick. It is only a view. Clear pixels stay clear
 in what you save, export and keep.
 
+**Settings** (the cog) has every colour the canvas is drawn in: the background, the
+checkerboard's two, the area around the picture, and the grid, tilesheet and centre lines,
+each with how strongly it shows.
+
 **Opacity**, under the colour, sets how hard the paint lands: at 50%, red over white
 leaves pink. With the game's rules on, a painted pixel always comes out fully solid —
 over empty ground the colour lands at full strength, because the game refuses part
@@ -435,9 +439,9 @@ hero, and a wild ogre.
 - **Click the ground** to use your own tiles for it, from PNGs or an open sprite. Several
   are scattered as variants, the way the game does, and on a tilesheet it is the row you
   are working on. Each ground keeps its own; right click a swatch does the same.
-- The faint squares are map tiles. A 16 pixel creature is about two thirds of a tile.
+- A 16 pixel creature is about two thirds of a map tile.
 - **Ground** switches between the realm's grass, dirt path, stone, sand, snow, burnt ground
-  and dungeon floor, in the colours the game paints them.
+  and dungeon floor, in the game's own tiles and laid the way it lays them.
 
 Drawing on a bigger grid does not make a creature bigger in the game, only finer. A new
 creature is drawn to fill its box, and the box is the same either way.
