@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.07.1">
+<meta name="myrling-version" content="2026.12.07.2">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -817,11 +817,11 @@ if (location.hash === '#forget') {
     <div class="pad">
       <div class="hint" id="spNow" style="margin:0 0 8px"></div>
       <label class="master"><input type="radio" name="spHow" value="rows" checked>
-        <span><b>A sprite a row.</b> Each row that has anything in it becomes one sprite, and
+        <span><b>One sprite per row.</b> Each row that has anything in it becomes one sprite, and
         the cells along the row become its frames. The game picks a tile's frame from the
         world, so a row is one terrain type and its variants.</span></label>
       <label class="master"><input type="radio" name="spHow" value="cells">
-        <span><b>A sprite a cell.</b> Every cell that has anything in it becomes its own
+        <span><b>One sprite per cell.</b> Every cell that has anything in it becomes its own
         sprite with one frame. This is for a sheet of unrelated tiles.</span></label>
       <div class="hint" id="spNote" style="margin:8px 0 4px; color:var(--text)"></div>
       <div class="hint">Empty cells are skipped, and the sheet itself stays open. Rename what
@@ -831,11 +831,10 @@ if (location.hash === '#forget') {
   </div>
 </div>
 <div id="importModal">
-  <div class="box" role="dialog" aria-label="How to open these pictures">
+  <div class="box" role="dialog" aria-label="How should these images open?">
     <div class="mhd"><span id="imHead">Open</span><button id="bImportClose">Cancel</button></div>
     <div class="pad">
       <div id="imList"></div>
-      <div class="hint" id="imNote" style="margin:8px 0 4px; color:var(--text)"></div>
       <div class="row" style="margin-top:10px"><button id="bImportGo" class="primary" style="width:100%">Open</button></div>
     </div>
   </div>
@@ -2280,8 +2279,8 @@ function openSplitModal() {
   }
   $('spNow').textContent = s.key + ' is ruled ' + cols + ' × ' + rows + ', and ' + full +
     (full === 1 ? ' cell has' : ' cells have') + ' something in ' + (full === 1 ? 'it' : 'them') + '.';
-  $('spNote').textContent = 'A sprite a row makes ' + fullRows + (fullRows === 1 ? ' sprite' : ' sprites') +
-    '; a sprite a cell makes ' + full + '.' +
+  $('spNote').textContent = 'One per row makes ' + fullRows + (fullRows === 1 ? ' sprite' : ' sprites') +
+    '; one per cell makes ' + full + '.' +
     (s.frames.length > 1 ? ' Only frame ' + s.cur + ', the one on the canvas, is cut up; the other ' +
       (s.frames.length - 1) + (s.frames.length === 2 ? ' is' : ' are') + ' left out.' : '');
   $('splitModal').className = 'show';
@@ -5591,37 +5590,41 @@ function askImport(plans, opts, got) {
   var pick = opts.indexOf(plans.guess) >= 0 ? plans.guess : (opts.indexOf('names') >= 0 ? 'names' : 'each');
   if (s && got.good.some(function (d) { return d.w === s.w && d.h === s.h; })) opts = opts.concat('add');
   IMPORT = { plans: plans, got: got, s: s, pick: pick };
-  $('imHead').textContent = 'Open ' + n + ' pictures';
+  $('imHead').textContent = 'How should these ' + n + ' images open?';
   box.innerHTML = '';
+  // each choice by what you get from it, in numbers, rather than by how it is worked out
+  var count = function (g) {
+    var each = g[0].items.length, same = g.every(function (x) { return x.items.length === each; });
+    return g.length + (g.length === 1 ? ' sprite' : ' sprites') +
+      (same ? ' with ' + each + (each === 1 ? ' frame' : ' frames') + (g.length > 1 ? ' each' : '') : '');
+  };
+  var run = plans.names.reduce(function (a, g) { return g.items.length > a.items.length ? g : a; }, plans.names[0]);
+  var fit = s ? got.good.filter(function (d) { return d.w === s.w && d.h === s.h; }).length : 0;
+  IMPORT.fit = fit;
   var WORDS = {
-    folder: plans.loose ? ['One animation.', ' All of them are frames of one sprite.'] : ['An animation a folder.', ' Every picture in a folder is a frame of one sprite.'],
-    names: ['By file name.', ' Numbered files go together: walk-0, walk-1, walk-2 are one sprite.'],
-    each: ['Each on its own.', ' Every picture is its own sprite.'],
-    add: ['Add to ' + (s ? s.key : '') + '.', ' They become more frames of the sprite that is open.']
+    folder: [plans.loose ? 'One sprite' : 'One sprite per folder', count(plans.folder)],
+    names: ['Group numbered files', count(plans.names) + (run.items.length > 1 ? '. Example: ' + run.items[0].name + ' to ' + run.items[run.items.length - 1].name + ' become one sprite' : '')],
+    each: ['Separate sprites', count(plans.each)],
+    add: ['Add to ' + (s ? s.key : ''), fit + ' more ' + (fit === 1 ? 'frame' : 'frames') + (fit < n ? '. Skips ' + (n - fit) + ' that ' + (n - fit === 1 ? 'is' : 'are') + ' a different size' : '')]
   };
   opts.forEach(function (k) {
     var l = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'), b = document.createElement('b');
     l.className = 'master';
     r.type = 'radio'; r.name = 'imHow'; r.value = k; r.checked = k === pick;
-    r.onchange = function () { IMPORT.pick = k; drawImportNote(); };
+    r.onchange = function () { IMPORT.pick = k; drawImportGo(); };
     b.textContent = WORDS[k][0];
-    t.appendChild(b); t.appendChild(document.createTextNode(WORDS[k][1]));
+    var sub = document.createElement('span');
+    sub.className = 'hint'; sub.style.display = 'block'; sub.textContent = WORDS[k][1];
+    t.appendChild(b); t.appendChild(sub);
     l.appendChild(r); l.appendChild(t); box.appendChild(l);
   });
-  drawImportNote();
+  drawImportGo();
   $('importModal').className = 'show';
   $('bImportGo').focus();
 }
-function drawImportNote() {
-  var k = IMPORT.pick, s = IMPORT.s;
-  if (k === 'add') {
-    var fit = IMPORT.got.good.filter(function (d) { return d.w === s.w && d.h === s.h; }).length;
-    $('imNote').textContent = fit + (fit === 1 ? ' frame' : ' frames') + (fit < IMPORT.got.good.length ? '; the rest are another size and are left out' : '') + '.';
-    return;
-  }
-  var g = IMPORT.plans[k];
-  $('imNote').textContent = g.length + (g.length === 1 ? ' sprite: ' : ' sprites: ') +
-    someOf(g.map(function (x) { return x.key + (x.items.length > 1 ? ' (' + x.items.length + ' frames)' : ''); })) + '.';
+function drawImportGo() {
+  var add = IMPORT.pick === 'add', n = add ? IMPORT.fit : IMPORT.plans[IMPORT.pick].length;
+  $('bImportGo').textContent = (add ? 'Add ' : 'Open ') + n + (add ? ' frame' : ' sprite') + (n === 1 ? '' : 's');
 }
 $('bImportGo').onclick = function () {
   var im = IMPORT;
