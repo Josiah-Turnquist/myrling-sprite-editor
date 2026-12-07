@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.09.30.2">
+<meta name="myrling-version" content="2026.12.07.1">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -214,7 +214,7 @@ if (location.hash === '#forget') {
   #leftcol.solo #spritesPanel{max-height:100%}
   #toolsPanel .acts{display:flex; justify-content:space-around; padding:2px 0}
   #toolsPanel .acts button{font-size:15px; padding:2px 8px}
-  .mac #bImage,.mac #bFlip,.mac #bSheet{display:none}
+  .mac #bOpenDir, .mac #bImage,.mac #bFlip,.mac #bSheet{display:none}
   .mac #toolsPanel .acts,.mac #toolsPanel .div{display:none}
   .mac #bGrid,.mac #bGuides{display:none}
   #ctxMenu{
@@ -234,21 +234,21 @@ if (location.hash === '#forget') {
   #imgMenu.show{display:flex}
   #imgMenu button{text-align:left; background:transparent; border-color:transparent}
   #imgMenu button:hover{background:var(--sel); color:var(--selText)}
-  #sizeModal,#sheetModal,#splitModal,#newSheetModal,#addSheetModal{
+  #sizeModal,#sheetModal,#splitModal,#newSheetModal,#addSheetModal,#importModal{
     position:fixed; inset:0; display:none; align-items:center; justify-content:center;
     background:rgba(12,14,18,.72); z-index:30;
   }
-  #sizeModal.show,#sheetModal.show,#splitModal.show,#newSheetModal.show,#addSheetModal.show{display:flex}
-  #sizeModal .box,#sheetModal .box,#splitModal .box,#newSheetModal .box,#addSheetModal .box{
+  #sizeModal.show,#sheetModal.show,#splitModal.show,#newSheetModal.show,#addSheetModal.show,#importModal.show{display:flex}
+  #sizeModal .box,#sheetModal .box,#splitModal .box,#newSheetModal .box,#addSheetModal .box,#importModal .box{
     width:min(440px,92vw); max-height:84vh; overflow:auto;
     background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
   }
-  #sizeModal .mhd,#sheetModal .mhd,#splitModal .mhd,#newSheetModal .mhd,#addSheetModal .mhd{
+  #sizeModal .mhd,#sheetModal .mhd,#splitModal .mhd,#newSheetModal .mhd,#addSheetModal .mhd,#importModal .mhd{
     display:flex; align-items:center; justify-content:space-between;
     padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
   }
-  #sizeModal .pad,#sheetModal .pad,#splitModal .pad,#newSheetModal .pad,#addSheetModal .pad{padding:10px}
-  #sizeModal .master,#splitModal .master{padding:6px 0}
+  #sizeModal .pad,#sheetModal .pad,#splitModal .pad,#newSheetModal .pad,#addSheetModal .pad,#importModal .pad{padding:10px}
+  #sizeModal .master,#splitModal .master,#importModal .master{padding:6px 0}
   .szgrid{display:grid; grid-template-columns:auto 64px auto 64px; gap:6px 8px; align-items:center; margin:2px 0 8px 22px}
   .shgrid{display:grid; grid-template-columns:auto 70px auto 70px; gap:6px 8px; align-items:center; margin:2px 0 8px}
   #sheetModal .rule{height:1px; background:var(--line); margin:10px 0 2px}
@@ -346,7 +346,7 @@ if (location.hash === '#forget') {
   .seg{display:flex; background:#131519; border:1px solid var(--line); border-radius:6px; padding:2px; flex:none}
   .seg button{padding:3px 6px; font-size:11px; border-radius:4px; border:0; background:transparent; color:var(--dim)}
   .seg button.on{background:var(--sel); color:var(--selText)}
-  #preview{display:block; width:100%; border-radius:6px; background:#0d0f13}
+  #preview{cursor:pointer; display:block; width:100%; border-radius:6px; background:#0d0f13}
   /* the whole sheet, small, so you can say which cell you mean without leaving the panel */
   #cellMap{display:block; flex:none; border-radius:4px; background:#0d0f13; border:1px solid var(--line); cursor:pointer; image-rendering:pixelated}
   .bgs{display:flex; gap:5px}
@@ -467,8 +467,8 @@ if (location.hash === '#forget') {
   <div id="empty">
     <div>
       <b>Nothing open</b>
-      Drop PNG files anywhere on this window, or press + in the sprites panel.<br>
-      Files named name-0.png and name-1.png open as one sprite with two frames.<br>
+      Drop PNGs, folders or a zip anywhere on this window, or press + in the sprites panel.<br>
+      Numbered files open as the frames of one sprite, and a folder can be one animation.<br>
       In Chrome, Edge and the Mac app, Save over then writes your edits straight back into those files.<br>
       <span class="dim">Whatever is open is kept in this browser and comes back next time.</span>
     </div>
@@ -508,14 +508,15 @@ if (location.hash === '#forget') {
       <div class="ph"><span class="lab">Sprites</span>
         <button id="bAdd" class="quiet icon" title="Open PNGs, or start a new sprite">+</button></div>
       <div id="addMenu">
-        <button id="bOpen"><svg viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.5A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg>Open PNGs&hellip;</button>
+        <button id="bOpen" title="PNGs or a zip of them"><svg viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.5A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg>Open&hellip;</button>
+        <button id="bOpenDir"><svg viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.5A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg>Open folder&hellip;</button>
         <div class="row" style="gap:6px; flex-wrap:nowrap">
           <button id="bNew" style="flex:1"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Empty sprite</button>
           <input id="newSize" type="number" min="4" max="1024" value="16" title="Size in pixels, square">
           <span class="dim" style="font-size:11px">px</span>
         </div>
         <button id="bNewSheet"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>Tilesheet&hellip;</button>
-        <div class="hint">Or drop PNGs anywhere on the window.</div>
+        <div class="hint">Or drop PNGs, folders or a zip anywhere on the window. Dropped on the frames row, they join the open sprite.</div>
       </div>
       <div id="stripList"></div>
     </div>
@@ -613,7 +614,7 @@ if (location.hash === '#forget') {
         <button id="bPlay2" style="padding:3px 10px; font-size:11px">&#9654; Play</button>
       </div>
       <div class="sec" id="castRow" style="display:flex; align-items:center">
-        <span class="hint" style="font-size:11px">Next to your game&#8217;s own creatures &#183; <span id="bEditRefs" class="lnk" role="button" tabindex="0">Edit references</span></span>
+        <span class="hint" style="font-size:11px">Click a creature or the ground to swap it &#183; <span id="bEditRefs" class="lnk" role="button" tabindex="0">Edit references</span></span>
       </div>
       <div class="sec" id="tileRow" style="display:none; align-items:center; gap:8px; flex-wrap:wrap">
         <span class="hint" style="font-size:11px">Repeat every</span>
@@ -659,8 +660,9 @@ if (location.hash === '#forget') {
           <datalist id="openSprites"></datalist>
           <button id="bAddRef">Add</button>
           <button id="bRefPng" title="Pick a PNG file as a reference">PNG&hellip;</button>
+          <button id="bGround" title="Use your own tiles for the ground">Ground&hellip;</button>
         </div>
-        <div class="hint" style="margin-top:6px">References are your game&#8217;s own sprites &#8212; add one of the open sprites by name, or pick a PNG.</div>
+        <div class="hint" style="margin-top:6px">The number is how big it stands, times an ordinary creature. Add an open sprite by name, or pick a PNG.</div>
       </div>
       <div style="height:14px"></div>
     </div>
@@ -708,7 +710,7 @@ if (location.hash === '#forget') {
 </div>
 
 <div id="ctxMenu" class="panel"></div>
-<div id="drop">Drop PNG files to open them</div>
+<div id="drop">Drop PNGs, folders or a zip to open them</div>
 <div id="settings">
   <div class="box">
     <div class="mhd">Settings<button id="bSettingsClose">Done</button></div>
@@ -828,6 +830,16 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
+<div id="importModal">
+  <div class="box" role="dialog" aria-label="How to open these pictures">
+    <div class="mhd"><span id="imHead">Open</span><button id="bImportClose">Cancel</button></div>
+    <div class="pad">
+      <div id="imList"></div>
+      <div class="hint" id="imNote" style="margin:8px 0 4px; color:var(--text)"></div>
+      <div class="row" style="margin-top:10px"><button id="bImportGo" class="primary" style="width:100%">Open</button></div>
+    </div>
+  </div>
+</div>
 <div id="newSheetModal">
   <div class="box">
     <div class="mhd">New tilesheet<button id="bNewSheetClose">Cancel</button></div>
@@ -896,7 +908,8 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<input id="file" type="file" accept=".png,image/png" multiple style="display:none">
+<input id="file" type="file" accept=".png,image/png,.zip,application/zip" multiple style="display:none">
+<input id="dirFile" type="file" webkitdirectory multiple style="display:none">
 <input id="fileFrame" type="file" accept=".png,image/png" multiple style="display:none">
 <input id="refFile" type="file" accept=".png,image/png" multiple style="display:none">
 
@@ -961,6 +974,30 @@ function loadRefImages() {
 loadRefImages();
 function saveRefs() {
   try { window.localStorage.setItem(REFS_KEY, JSON.stringify(REF_LIST)); return true; } catch (e) { return false; }
+}
+
+// Your own tiles for any of the grounds, by its id: { pngs, colour }, the pictures being
+// variants scattered as the game scatters them, and the colour their average, for whatever
+// needs the ground as one colour. The same checks as the references: pictures only.
+var GROUND_KEY = 'myrling-ground-v1';
+var GROUND_ART = (function () {
+  var out = {};
+  try {
+    var kept = JSON.parse(window.localStorage.getItem(GROUND_KEY) || '{}') || {};
+    GROUNDS.forEach(function (g) {
+      var a = kept[g.id], pngs = a && Array.isArray(a.pngs) ? a.pngs.filter(isImageData).slice(0, 16) : [];
+      if (pngs.length) out[g.id] = { pngs: pngs, colour: /^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : g.tiles[0] };
+    });
+  } catch (e) { /* unreadable is the same as unset */ }
+  return out;
+})();
+function groundColour(g) { return GROUND_ART[g.id] ? GROUND_ART[g.id].colour : g.tiles[0]; }
+// the pictures, loaded the first time they are wanted; null until every one is in
+function groundImages(g) {
+  var a = GROUND_ART[g.id];
+  if (!a) return null;
+  if (!a.imgs) a.imgs = a.pngs.map(function (u) { var i = new Image(); i.onload = function () { drawPreview(); }; i.src = u; return i; });
+  return a.imgs.every(function (i) { return i.complete && i.naturalWidth; }) ? a.imgs : null;
 }
 
 // how many screen pixels one drawn pixel is. The game runs at 2, 3 and 4; games that
@@ -1176,6 +1213,12 @@ function samePixels(a, b) {
 // this take copies out of them, and the frames on the canvas are always copies of their
 // own. `own` is what this step added, which is what the undo budget counts.
 var HIST_CLOCK = 0;
+// The file a frame came from, for a sprite made out of differently named files (a folder
+// holding up-0, side-0 and side-walk-0 to 3 opened as one animation). It rides on the
+// frame itself, so it goes where the frame goes when frames are moved or deleted, and a
+// duplicate, being a new frame, has none. Anything that swaps a frame's pixels for a new
+// array hands the name across.
+function sameFile(to, from) { if (from && from.file) to.file = from.file; return to; }
 function snapshot(s, prev) {
   var own = 0;
   var frames = s.frames.map(function (f, i) {
@@ -1186,6 +1229,7 @@ function snapshot(s, prev) {
   });
   return {
     w: s.w, h: s.h, cur: s.cur, frames: frames, own: own, t: ++HIST_CLOCK,
+    files: s.frames.map(function (f) { return f.file || ''; }),
     sheet: copyGrid(sheetOf(s)), gen: s.gridGen || 0,
     sheetCur: s.sheetCur ? { cx: s.sheetCur.cx, cy: s.sheetCur.cy } : null,
     board: s.board && s.board.cols > 0 ? { cols: s.board.cols, rows: s.board.rows, cells: copyCells(s.board.cells) } : null
@@ -1283,7 +1327,7 @@ function restore(snap) {
   var s = spr();
   var regrid = !sameGrid(sheetOf(s), snap.sheet) && snap.w === s.w && snap.h === s.h;
   s.w = snap.w; s.h = snap.h; s.cur = Math.min(snap.cur, snap.frames.length - 1);
-  s.frames = snap.frames.map(function (f) { return f.slice(); });
+  s.frames = snap.frames.map(function (f, i) { return sameFile(f.slice(), { file: (snap.files || [])[i] }); });
   s.sheet = copyGrid(snap.sheet);
   // across a turn, a flip, a trim or a re-rule the cell numbers mean other tiles, so the
   // cell and the board come back as they were beside that step. Within one ruling they
@@ -1471,7 +1515,7 @@ function flipFrame() {
     var si = (y * s.w + x) * 4, di = (y * s.w + (s.w - 1 - x)) * 4;
     out[di] = f[si]; out[di + 1] = f[si + 1]; out[di + 2] = f[si + 2]; out[di + 3] = f[si + 3];
   }
-  s.frames[s.cur] = out;
+  s.frames[s.cur] = sameFile(out, s.frames[s.cur]);
   // a one-frame sheet is mirrored whole, so its grid is too; with more frames the others
   // stay as they were, and the grid stays with them
   if (s.frames.length === 1) carryGrid(s, { flipX: true });
@@ -1574,7 +1618,7 @@ function nudge(dx, dy) {
     var si = (y * s.w + x) * 4, di = (ty * s.w + tx) * 4;
     out[di] = f[si]; out[di + 1] = f[si + 1]; out[di + 2] = f[si + 2]; out[di + 3] = f[si + 3];
   }
-  s.frames[s.cur] = out;
+  s.frames[s.cur] = sameFile(out, s.frames[s.cur]);
   if (nudged && nudged !== s) settleNudge();   // a second arrow held over another sprite
   nudged = s;
   redraw();
@@ -1650,7 +1694,7 @@ function carryGrid(s, t) {
 }
 function applyFrames(s, nw, nh, fn, carry) {
   dropSelection(true);
-  s.frames = s.frames.map(function (f) { return fn(f, s.w, s.h); });
+  s.frames = s.frames.map(function (f) { return sameFile(fn(f, s.w, s.h), f); });
   if (carry) carryGrid(s, carry);
   s.w = nw; s.h = nh;
   s.cur = Math.min(s.cur, s.frames.length - 1);
@@ -2348,7 +2392,7 @@ function addToSheet(sprites, target) {
     // are one undo step, not two
     if (nw !== t.w || nh !== t.h) {
       dropSelection(true);
-      t.frames = t.frames.map(function (fr) { return padFrame(fr, t.w, t.h, nw, nh, 0, 0); });
+      t.frames = t.frames.map(function (fr) { return sameFile(padFrame(fr, t.w, t.h, nw, nh, 0, 0), fr); });
       t.w = nw; t.h = nh;
       grew = true;
     }
@@ -2977,12 +3021,12 @@ function drawFrames() {
   s.frames.forEach(function (f, i) {
     var d = document.createElement('div');
     d.className = 'fr' + (i === s.cur ? ' on' : '');
-    var c = keptThumb('frame', s, f, S.ground.tiles[0], function () {
+    var c = keptThumb('frame', s, f, groundColour(S.ground), function () {
       var c1 = document.createElement('canvas');
       c1.width = 36; c1.height = 36;
       var cc = c1.getContext('2d');
       cc.imageSmoothingEnabled = false;
-      cc.fillStyle = S.ground.tiles[0]; cc.fillRect(0, 0, 36, 36);
+      cc.fillStyle = groundColour(S.ground); cc.fillRect(0, 0, 36, 36);
       cc.drawImage(blit(f, s.w, s.h), 0, 0, 36, 36);
       return c1;
     });
@@ -3140,7 +3184,10 @@ function pasteFrame() {
     say('That frame is ' + FRAME_CLIP.w + ' by ' + FRAME_CLIP.h + ' and this sprite is ' + s.w + ' by ' + s.h + '. Sizes have to match.', 'bad');
     return;
   }
-  dropSelection(); s.frames.splice(s.cur + 1, 0, FRAME_CLIP.px.slice()); s.cur++; commit(); checkAlpha(); redraw();
+  // a cut frame put back into its own sprite is the same frame moved, so its file comes too
+  var put = FRAME_CLIP.px.slice();
+  if (FRAME_CLIP.of === s && !s.frames.some(function (f) { return f.file === FRAME_CLIP.file; })) sameFile(put, FRAME_CLIP);
+  dropSelection(); s.frames.splice(s.cur + 1, 0, put); s.cur++; commit(); checkAlpha(); redraw();
   say('Pasted after frame ' + (s.cur - 1) + (FRAME_CLIP.from !== s.key ? ', from ' + FRAME_CLIP.from : ''), 'good');
 }
 function deleteFrame() {
@@ -3153,7 +3200,7 @@ function deleteFrame() {
 function cutFrame() {
   var s = spr(); if (!s) return;
   if (s.frames.length < 2) { say('A sprite needs at least one frame. Copied it instead.', 'bad'); copyFrame(); return; }
-  FRAME_CLIP = { w: s.w, h: s.h, px: s.frames[s.cur].slice(), from: s.key, n: s.cur, after: CLIP };
+  FRAME_CLIP = { w: s.w, h: s.h, px: s.frames[s.cur].slice(), from: s.key, n: s.cur, after: CLIP, file: s.frames[s.cur].file, of: s };
   var was = s.cur;
   dropSelection(); s.frames.splice(s.cur, 1); s.cur = Math.min(s.cur, s.frames.length - 1); commit(); checkAlpha(); redraw();
   say('Cut frame ' + was + '. Paste puts it back after the current frame, here or in another sprite.', 'good');
@@ -3675,16 +3722,37 @@ function drawRulesEdit() {
 
 // ---------- the path bar: where the file goes and what to run next ----------
 var PB_REAL = null;   // the folder the current sprite's files really live in, when known
-function exportNames(s) {
-  var k = cleanName(s.key) || 'sprite';
-  return s.frames.map(function (_, i) { return k + '-' + i + '.png'; });
+// What each frame is written as. Normally name-0.png, name-1.png, which is what the packer
+// reads. A sprite still under the name it opened with can have files of its own:
+//   keepNames   its frames came from files already named for the packer but not alike
+//               (hero-up-0.png, hero-side-walk-2.png), so they go out as they came in
+//   inPlace     Save over, which writes into the very files that were opened, whatever
+//               they are called: each frame's own file, or for a numbered run (s.places)
+//               the file in that spot, so frames put in a new order land in that order
+// Renaming the sprite lets go of all of it.
+function frameNames(s, key, inPlace) {
+  var k = cleanName(key) || 'sprite', own = !!s.fileKey && k === s.fileKey, used = {};
+  var names = s.frames.map(function (f, i) {
+    var n = own && ((f.file && (s.keepNames || inPlace)) ? f.file : (inPlace && s.places && s.places[i])) || '';
+    if (n) used[n.toLowerCase()] = 1;
+    return n;
+  });
+  // a frame added since takes the next free number, never a file another frame writes
+  return names.map(function (n, i) {
+    if (n) return n;
+    while (used[k + '-' + i + '.png']) i++;
+    used[k + '-' + i + '.png'] = 1;
+    return k + '-' + i + '.png';
+  });
 }
+function exportNames(s) { return frameNames(s, s.key, false); }
+function placeNames(s) { return frameNames(s, s.key, true); }
 function drawPathBar() {
   var s = spr();
   // read the boxes, not the sprite, so the line follows what is being typed right now
   var fam = cleanName($('family').value) || (s && s.family) || 'creatures';
   var key = cleanName($('key').value) || (s && s.key) || '';
-  var names = s && key ? s.frames.map(function (_, i) { return key + '-' + i + '.png'; }) : [];
+  var names = s && key ? frameNames(s, key, !s.dest && canSaveOver(s)) : [];
   // a chosen folder wins; then the files' real folder when known (the Mac app knows,
   // a browser hands out handles with no place attached); then the art-live guess
   var here = null;
@@ -3743,7 +3811,15 @@ function groundTile(g, tx, ty) {
   return g.tiles[h % g.tiles.length];
 }
 function paintGround(g, W, H, tile) {
-  var light = isLight(g.tiles[0]);
+  var light = isLight(groundColour(g)), art = groundImages(g);
+  if (art) {
+    // each tile ends where the next begins, so rounding never leaves a hairline between two
+    for (var ay = 0; ay * tile < H; ay++) for (var ax = 0; ax * tile < W; ax++) {
+      var l = Math.round(ax * tile), u = Math.round(ay * tile);
+      pctx.drawImage(art[variantAt(ax, ay, art.length)], l, u, Math.round((ax + 1) * tile) - l, Math.round((ay + 1) * tile) - u);
+    }
+    return;
+  }
   for (var ty = 0; ty * tile < H + tile; ty++) {
     for (var tx = 0; tx * tile < W + tile; tx++) {
       pctx.fillStyle = groundTile(g, tx, ty);
@@ -4158,6 +4234,7 @@ function drawPreviewMode() {
     if (document.activeElement !== $('tilePitch')) $('tilePitch').value = pitchOf(s);
   }
 }
+var CAST_GEO = [];   // where each reference stands on the preview, for the click that swaps it
 function drawPreview() {
   // everything this draws is in the Game tab, which showTab redraws as it comes back, so
   // behind the Checks tab it was a field of tiles painted after every stroke for no one
@@ -4208,7 +4285,8 @@ function drawPreview() {
   }
 
   var x = Math.round((W - width(cast)) / 2);
-  var light = isLight(g.tiles[0]);
+  CAST_GEO = [];
+  var light = isLight(groundColour(g));
   pctx.font = '9px ui-monospace, Menlo, Consolas, monospace';
   pctx.textAlign = 'center';
   cast.forEach(function (c) {
@@ -4220,6 +4298,7 @@ function drawPreview() {
       img = blit(s.frames[S.playing ? (S.playFrame % s.frames.length) : s.cur], s.w, s.h);
       ch = Math.round(c.w * s.h / s.w);   // a squashed sprite is refused, but show it squashed
     }
+    if (c.ref) CAST_GEO.push({ ref: c.ref, x: x, y: base - ch, w: c.w, h: H - base + ch });
     paintShadow(x + c.w / 2, base, c.w);
     if (img && (c.ref ? img.complete && img.naturalWidth : true)) {
       pctx.drawImage(img, x, base - ch, c.w, ch);
@@ -4235,7 +4314,7 @@ function drawPreview() {
   });
   pctx.textAlign = 'left';
 
-  var note = scale + ' screen pixel' + (scale === 1 ? '' : 's') + ' to a drawn pixel \u2014 the size a player actually sees. The faint squares are map tiles.';
+  var note = scale + ' screen pixel' + (scale === 1 ? '' : 's') + ' to a drawn pixel \u2014 the size a player actually sees. ' + (GROUND_ART[g.id] ? '' : ' The faint squares are map tiles.');
   if (s && s.w !== 16) note += ' A ' + s.w + ' pixel drawing lands the same size on screen as a 16 pixel one, just finer or coarser.';
   $('pvNote').textContent = note;
 }
@@ -4260,7 +4339,18 @@ function drawRefs() {
     var x = document.createElement('span'); x.className = 'x'; x.textContent = '\u00d7'; x.title = 'Remove this reference';
     asButton(x, 'Remove ' + r.label);
     x.onclick = function () { REF_LIST.splice(i, 1); saveRefs(); drawRefs(); drawPreview(); say('Removed ' + r.label + ' from the references', 'good'); };
-    row.appendChild(img); row.appendChild(nm); row.appendChild(sz); row.appendChild(x);
+    // how big it stands: 1 is an ordinary creature, as yours is drawn
+    var big = document.createElement('input');
+    big.type = 'number'; big.min = 0.25; big.max = 8; big.step = 0.25; big.style.width = '56px';
+    big.value = Math.round((+r.upp || HERO_UPP) / HERO_UPP * 100) / 100;
+    big.title = 'How big it stands, times an ordinary creature';
+    big.setAttribute('aria-label', 'Size of ' + r.label);
+    big.oninput = function () {
+      var v = parseFloat(this.value);
+      if (!(v >= 0.25 && v <= 8)) return;
+      r.upp = HERO_UPP * v; saveRefs(); drawPreview();
+    };
+    row.appendChild(img); row.appendChild(nm); row.appendChild(sz); row.appendChild(big); row.appendChild(x);
     box.appendChild(row);
   });
   focusBack(box, fk);
@@ -4270,15 +4360,71 @@ function addRefSprite(name) {
   var s = null;
   S.sprites.forEach(function (sp) { if (sp.key === k) s = sp; });
   if (!s) { say('No open sprite is called ' + (k || 'that') + '. Type the name of one in the list, or pick a PNG.', 'bad'); return; }
-  addRefPng(s.key, frameDataURI(s, 0));
+  addRefPng(s.key, frameDataURI(s, s.cur));
 }
-function addRefPng(label, png) {
-  var id = 'u' + Date.now() + Math.random().toString(36).slice(2, 6);
-  REF_LIST.push({ id: id, label: cleanName(label) || 'ref', upp: HERO_UPP, png: png });
+// a new reference, or with `at` one that takes another's place and stands as big as it did
+function addRefPng(label, png, at) {
+  var i = at ? REF_LIST.indexOf(at) : -1;
+  var r = { id: 'u' + Date.now() + Math.random().toString(36).slice(2, 6), label: cleanName(label) || 'ref', upp: i >= 0 ? at.upp : HERO_UPP, png: png };
+  if (i >= 0) { REF_LIST[i] = r; delete refImg[at.id]; } else REF_LIST.push(r);
   var kept = saveRefs(); loadRefImages(); drawRefs(); drawPreview();
-  if (kept) say(label + ' stands next to yours now', 'good');
-  else say(label + ' stands next to yours for now, but the browser has no room to keep it for next time', 'bad');
+  var what = i >= 0 ? r.label + ' stands in for ' + at.label : r.label + ' stands next to yours';
+  if (kept) say(what + ' now', 'good');
+  else say(what + ' for now, but the browser has no room to keep it for next time', 'bad');
 }
+// `pics` are { w, h, px }. Null puts the plain ground back
+function setGround(g, pics, from) {
+  if (pics) {
+    pics = pics.filter(function (d) { return d.w <= 256 && d.h <= 256; }).slice(0, 16);
+    if (!pics.length) { say('A ground tile is at most 256 pixels across', 'bad'); return; }
+    var sum = [0, 0, 0], n = 0;
+    pics.forEach(function (d) {
+      for (var i = 0; i < d.px.length; i += 4) if (d.px[i + 3] > 127) { sum[0] += d.px[i]; sum[1] += d.px[i + 1]; sum[2] += d.px[i + 2]; n++; }
+    });
+    GROUND_ART[g.id] = {
+      pngs: pics.map(function (d) { return rawCanvas({ w: d.w, h: d.h, frames: [d.px] }, 0).toDataURL('image/png'); }),
+      colour: n ? rgb2hex(sum.map(function (v) { return Math.round(v / n); })) : g.tiles[0]
+    };
+  } else delete GROUND_ART[g.id];
+  var kept = {}, fits = true;
+  Object.keys(GROUND_ART).forEach(function (k) { kept[k] = { pngs: GROUND_ART[k].pngs, colour: GROUND_ART[k].colour }; });
+  try { window.localStorage.setItem(GROUND_KEY, JSON.stringify(kept)); } catch (e) { fits = false; }
+  drawGrounds(); drawFrames(); drawPreview();
+  if (!pics) say(g.name + ' is the plain one again', 'good');
+  else say(g.name + ' is ' + from + ' now' + (pics.length > 1 ? ', ' + pics.length + ' variants' : '') +
+    (fits ? '' : ', but the browser has no room to keep it for next time'), fits ? 'good' : 'bad');
+}
+// what an open sprite is as ground: its frames, or on a sheet the row being worked on
+function groundFrom(s) {
+  var g = sheetOf(s), c = g && curCell(s), f = s.frames[s.cur];
+  if (!c) return s.frames.map(function (x) { return { w: s.w, h: s.h, px: x }; });
+  var out = [];
+  for (var cx = 0; cx < sheetCols(s); cx++) if (!cellEmpty(s, f, cx, c.cy)) out.push({ w: g.cw, h: g.ch, px: cellPixels(s, f, cx, c.cy) });
+  return out;
+}
+// the PNG picker, for whichever of these asked: hands over every picture that could be read
+var artFor = null;
+function pickArt(then) { artFor = then; $('refFile').click(); }
+// the open sprite first, then the newest; a menu longer than this is a list to hunt through
+function menuSprites() { var s = spr(); return (s ? [s] : []).concat(S.sprites.filter(function (x) { return x !== s; }).reverse()).slice(0, 8); }
+function groundMenu(e, g) {
+  openCtx(e, [{ label: g.name + ' from PNGs\u2026', act: function () { pickArt(function (all) { setGround(g, all, all[0].label); }); } }]
+    .concat(menuSprites().map(function (s) { return { label: g.name + ' from ' + s.key, act: function () { setGround(g, groundFrom(s), s.key); } }; }))
+    .concat(['-', { label: 'Back to plain ' + g.name.toLowerCase(), disabled: !GROUND_ART[g.id], act: function () { setGround(g, null); } },
+      { label: 'Add a sprite to compare\u2026', act: function () { pickArt(function (all) { all.forEach(function (d) { addRefPng(d.label, d.uri); }); }); } }]));
+}
+function refMenu(e, r) {
+  openCtx(e, [{ label: 'Replace ' + r.label + ' with a PNG\u2026', act: function () { pickArt(function (all) { addRefPng(all[0].label, all[0].uri, r); }); } }]
+    .concat(menuSprites().map(function (s) { return { label: 'Replace with ' + s.key, act: function () { addRefPng(s.key, frameDataURI(s, s.cur), r); } }; }))
+    .concat(['-', { label: 'Change its size\u2026', act: function () { refsEditing = true; drawRefs(); $('refsEdit').scrollIntoView({ block: 'nearest' }); } },
+      { label: 'Remove ' + r.label, danger: true, act: function () { var i = REF_LIST.indexOf(r); if (i >= 0) { REF_LIST.splice(i, 1); saveRefs(); drawRefs(); drawPreview(); } } }]));
+}
+pv.addEventListener('click', function (e) {
+  if (previewMode() !== 'cast') return;
+  var b = pv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  var hit = CAST_GEO.filter(function (c) { return x >= c.x && x < c.x + c.w && y >= c.y && y <= c.y + c.h; })[0];
+  if (hit) refMenu(e, hit.ref); else groundMenu(e, S.ground);
+});
 var playTimer = null;
 function setPlaying(on) {
   var s = spr();
@@ -4380,6 +4526,7 @@ function saveStore() {
         key: s.key, family: s.family, w: s.w, h: s.h, bytes: s.bytes || [],
         tilePitch: s.tilePitch || 0, sheet: sheetOf(s) || null,
         cellPitch: s.cellPitch || 0, cur: s.cur || 0,
+        files: s.keepNames ? s.frames.map(function (f) { return f.file || ''; }) : null, fileKey: s.keepNames ? s.fileKey : '',
         sheetCur: s.sheetCur ? { cx: s.sheetCur.cx, cy: s.sheetCur.cy } : null,
         board: s.board && s.board.cols ? { cols: s.board.cols, rows: s.board.rows, cells: (s.board.cells || []).map(function (c) { return c ? { cx: c.cx, cy: c.cy } : null; }) } : null,
         frames: frames
@@ -4469,8 +4616,12 @@ function loadStore() {
     })).then(function (all) {
       // the pictures say how big the sprite is; a frame of another size cannot join it
       var first = all.filter(Boolean)[0], w = first ? first.w : 0, h = first ? first.h : 0;
-      var frames = [], uris = [];
-      all.forEach(function (d, j) { if (d && d.w === w && d.h === h) { frames.push(d.px); uris.push(rec.frames[j]); } });
+      var frames = [], uris = [], kf = rec.fileKey && Array.isArray(rec.files) ? rec.files : null;
+      all.forEach(function (d, j) {
+        if (!d || d.w !== w || d.h !== h) return;
+        if (kf && typeof kf[j] === 'string' && PACK_NAME.test(kf[j])) d.px.file = kf[j];
+        frames.push(d.px); uris.push(rec.frames[j]);
+      });
       if (frames.length) {
         var s = makeSprite(cleanName(rec.key) || 'sprite', w, h, frames, cleanName(rec.family) || 'creatures');
         // each frame's pixels were read out of this very picture, so the picture already is
@@ -4479,6 +4630,7 @@ function loadStore() {
         // to encode every frame of every sprite in one long go (157 ms for forty sprites)
         s._kept = frames.map(function (f, j) { var k = frameHash(s, f); return k ? { k: k, u: uris[j] } : null; });
         s.bytes = Array.isArray(rec.bytes) ? rec.bytes : [];
+        if (kf) { s.keepNames = true; s.fileKey = cleanName(rec.fileKey); }
         if (rec.tilePitch) s.tilePitch = rec.tilePitch;
         if (rec.sheet && rec.sheet.cw > 0) s.sheet = { cw: rec.sheet.cw, ch: rec.sheet.ch, gap: rec.sheet.gap || 0, ox: rec.sheet.ox || 0, oy: rec.sheet.oy || 0 };
         if (rec.cellPitch) s.cellPitch = rec.cellPitch;
@@ -5081,87 +5233,478 @@ function toPixels(img) {
   }
 }
 
+// ---------- zips ----------
+// Just enough of the format to take pictures out of one: the list at the end of the file,
+// entries stored as they are or deflated. No library and no DecompressionStream, which
+// the WebKit of the oldest macOS the app runs on does not have.
+var ZIP_FILE = 512 * 1024 * 1024, ZIP_ONE = 64 * 1024 * 1024, MOST_PICTURES = 2000;
+function inflate(src, size) {
+  var out = new Uint8Array(size), at = 0, p = 0, hold = 0, have = 0;
+  function bits(n) {
+    while (have < n) { if (p >= src.length) throw new Error('cut short'); hold |= src[p++] << have; have += 8; }
+    var v = hold & ((1 << n) - 1);
+    hold >>>= n; have -= n;
+    return v;
+  }
+  // a code book from the lengths of its codes: how many of each length, and the symbols in order
+  function book(lens) {
+    var count = new Uint16Array(16), from = new Uint16Array(16), sym = new Uint16Array(lens.length), i;
+    for (i = 0; i < lens.length; i++) count[lens[i]]++;
+    count[0] = 0;
+    for (i = 1; i < 15; i++) from[i + 1] = from[i] + count[i];
+    for (i = 0; i < lens.length; i++) if (lens[i]) sym[from[lens[i]]++] = i;
+    return { count: count, sym: sym };
+  }
+  function read(b) {
+    var code = 0, first = 0, index = 0;
+    for (var len = 1; len < 16; len++) {
+      code |= bits(1);
+      var c = b.count[len];
+      if (code - c < first) return b.sym[index + code - first];
+      index += c; first = (first + c) << 1; code <<= 1;
+    }
+    throw new Error('bad code');
+  }
+  var LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+  var LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  var DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+  var DX = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  var ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+  var last, i, n;
+  do {
+    last = bits(1);
+    var type = bits(2), lit, dist;
+    if (type === 3) throw new Error('bad block');
+    if (type === 0) {
+      hold = 0; have = 0;
+      n = src[p] | (src[p + 1] << 8); p += 4;
+      if (p + n > src.length || at + n > size) throw new Error('cut short');
+      out.set(src.subarray(p, p + n), at); at += n; p += n;
+      continue;
+    }
+    if (type === 1) {
+      var fl = new Uint8Array(288), fd = new Uint8Array(30);
+      for (i = 0; i < 288; i++) fl[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
+      for (i = 0; i < 30; i++) fd[i] = 5;
+      lit = book(fl); dist = book(fd);
+    } else {
+      var nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, cl = new Uint8Array(19), lens = new Uint8Array(nl + nd);
+      for (i = 0; i < nc; i++) cl[ORDER[i]] = bits(3);
+      var cb = book(cl);
+      for (i = 0; i < nl + nd;) {
+        var s = read(cb), again = 0;
+        if (s < 16) { lens[i++] = s; continue; }
+        if (s === 16) { if (!i) throw new Error('bad code'); again = lens[i - 1]; n = 3 + bits(2); }
+        else n = s === 17 ? 3 + bits(3) : 11 + bits(7);
+        if (i + n > nl + nd) throw new Error('bad code');
+        while (n--) lens[i++] = again;
+      }
+      lit = book(lens.subarray(0, nl)); dist = book(lens.subarray(nl));
+    }
+    for (;;) {
+      var c = read(lit);
+      if (c === 256) break;
+      if (c < 256) { if (at >= size) throw new Error('too long'); out[at++] = c; continue; }
+      c -= 257;
+      if (c > 28) throw new Error('bad code');
+      n = LB[c] + bits(LX[c]);
+      var d = read(dist);
+      if (d > 29) throw new Error('bad code');
+      d = DB[d] + bits(DX[d]);
+      if (d > at || at + n > size) throw new Error('too long');
+      while (n--) { out[at] = out[at - d]; at++; }
+    }
+  } while (!last);
+  if (at !== size) throw new Error('cut short');
+  return out;
+}
+function unzip(file) {
+  if (file.size > ZIP_FILE) return Promise.reject(new Error('is too big a zip'));
+  return new Response(file).arrayBuffer().then(function (ab) {
+    var b = new Uint8Array(ab), v = new DataView(ab), e = b.length - 22, out = [], total = 0;
+    while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('is not a zip this can read');
+    var left = v.getUint16(e + 10, true), p = v.getUint32(e + 16, true);
+    if (left === 0xffff || p === 0xffffffff) throw new Error('is too big a zip');
+    var root = baseName(file.name), text = new TextDecoder('utf-8');
+    for (; left > 0; left--) {
+      if (p + 46 > b.length || v.getUint32(p, true) !== 0x02014b50) throw new Error('is a damaged zip');
+      var flags = v.getUint16(p + 8, true), how = v.getUint16(p + 10, true);
+      var packed = v.getUint32(p + 20, true), size = v.getUint32(p + 24, true);
+      var nl = v.getUint16(p + 28, true), off = v.getUint32(p + 42, true);
+      var name = text.decode(b.subarray(p + 46, p + 46 + nl)).replace(/\\/g, '/');
+      p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      // the pictures only, and not the shadow copies a Mac zip carries in __MACOSX
+      if (!/\.png$/i.test(name) || /(^|\/)(\.|__MACOSX\/)/.test(name)) continue;
+      var cut = name.lastIndexOf('/'), base = name.slice(cut + 1), px = null;
+      try {
+        total += size;
+        if (flags & 1) throw new Error('locked with a password');
+        if (size > ZIP_ONE || total > ZIP_FILE || out.length >= MOST_PICTURES) throw new Error('past what this opens at once');
+        var at = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true);
+        if (at + packed > b.length) throw new Error('cut short');
+        var raw = b.subarray(at, at + packed);
+        if (how === 0) px = raw; else if (how === 8) px = inflate(raw, size); else throw new Error('packed a way this cannot read');
+      } catch (err) { out.push({ failed: base + ' (' + err.message + ')' }); continue; }
+      var f = new File([px], base, { type: 'image/png' });
+      f.path = root + (cut > 0 ? '/' + name.slice(0, cut) : '');
+      out.push(f);
+    }
+    return out;
+  });
+}
+
+// ---------- dropped things: files, and folders walked to the bottom ----------
+// every file gets `path`, the folder it was in counted from what was dropped
+function wanted(name) { return name.charAt(0) !== '.' && /\.(png|zip)$/i.test(name); }
+function walkHandle(dir, path, out) {
+  var it = dir.values();
+  function next() {
+    return it.next().then(function (r) {
+      if (r.done || out.length >= MOST_PICTURES) return out;
+      var h = r.value;
+      if (h.kind === 'directory') return (h.name.charAt(0) === '.' ? Promise.resolve() : walkHandle(h, path + '/' + h.name, out)).then(next);
+      if (!wanted(h.name)) return next();
+      return h.getFile().then(function (f) { f.handle = h; f.path = path; out.push(f); }, function () { /* gone since */ }).then(next);
+    });
+  }
+  return next();
+}
+function walkEntry(dir, out) {
+  var rd = dir.createReader(), path = dir.fullPath.replace(/^\//, '');
+  function one(e) {
+    if (e.name.charAt(0) === '.' || out.length >= MOST_PICTURES) return Promise.resolve();
+    if (e.isDirectory) return walkEntry(e, out);
+    if (!wanted(e.name)) return Promise.resolve();
+    return new Promise(function (res, rej) { e.file(res, rej); }).then(function (f) {
+      f.path = path; out.push(f);
+      // the Mac app can hand over a writable handle for a file inside a dropped folder
+      if (!window.myrlingClaimIn) return;
+      return window.myrlingClaimIn(path + '/' + f.name).then(function (h) { if (h) f.handle = h; });
+    }).catch(function () { /* one unreadable file does not lose the rest */ });
+  }
+  // a reader hands its folder over in batches, and an empty batch is the end
+  function next() {
+    return new Promise(function (res, rej) { rd.readEntries(res, rej); }).then(function (es) {
+      if (!es.length) return out;
+      return es.reduce(function (p, e) { return p.then(function () { return one(e); }); }, Promise.resolve()).then(next);
+    });
+  }
+  return next();
+}
+// one dropped item to a list of files. Called while the drop event is alive
+function takeItem(it) {
+  if (it.kind !== 'file') return Promise.resolve([]);
+  var entry = it.webkitGetAsEntry ? it.webkitGetAsEntry() : null, dir = !!(entry && entry.isDirectory);
+  var mac = document.documentElement.classList.contains('mac');
+  var f = dir ? null : it.getAsFile();
+  // the Mac app's stand-in for this hands out files, not folders to walk
+  var hp = it.getAsFileSystemHandle && !(dir && mac)
+    ? it.getAsFileSystemHandle().catch(function () { return null; }) : Promise.resolve(null);
+  return hp.then(function (h) {
+    if (h && h.kind === 'directory') return walkHandle(h, h.name, []);
+    if (dir) return walkEntry(entry, []);
+    if (f && h) f.handle = h;
+    return f ? [f] : [];
+  }).catch(function () { return []; });
+}
+
 // The packer reads the family off the folder a file sits in, art-live/<family>/. The Mac
 // app says which folder that is, so there the folder decides, and a terrain sheet opened
-// while a creature was on screen is not checked as a creature. A browser hands out no
-// folder, and the box in the top bar stays the guess.
-function familyOf(h) {
-  var m = h && typeof h.dir === 'string' ? /(?:^|\/)art(?:-live)?\/([^\/]+)\/?$/.exec(h.dir) : null;
+// while a creature was on screen is not checked as a creature. A dropped folder or a zip
+// can say so too; a loose file in a browser cannot, and the box in the top bar is the guess.
+function familyOf(d) {
+  var from = (d.handle && typeof d.handle.dir === 'string' && d.handle.dir) || d.dir || '';
+  var m = /(?:^|\/)art(?:-live)?\/([^\/]+)\/?$/.exec(from);
   return m && cleanName(m[1]) === m[1] ? m[1] : '';
 }
-function openFiles(files) {
-  closeAddMenu();
-  var list = Array.prototype.slice.call(files).filter(function (f) { return /\.png$/i.test(f.name) || /image/.test(f.type); });
-  var skipped = Array.prototype.slice.call(files).length - list.length;
-  if (!list.length) { say('No PNG files in that drop', 'bad'); return; }
-  // One unreadable file must never lose the rest of the drop.
-  Promise.all(list.map(function (f) {
-    return readPixels(f).then(function (d) {
-      d.name = baseName(f.name); d.size = f.size; d.handle = f.handle || null; return d;
-    }).catch(function (err) {
-      var msg = f.name;
-      var m = err && String(err.message || '').match(/^too-big:(.+)$/);
-      if (m) msg = f.name + ' (' + m[1] + '; this editor opens up to ' + MAX_SIDE + ')';
-      return { failed: msg };
+// zips opened up, then every picture read. One unreadable file must never lose the rest.
+function readAll(files) {
+  var skipped = 0;
+  return Promise.all(Array.prototype.map.call(files, function (f) {
+    if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) {
+      return unzip(f).catch(function (err) {
+        return [{ failed: f.name + ' ' + (/^is /.test(err.message) ? err.message : 'could not be opened') }];
+      });
+    }
+    if (/\.png$/i.test(f.name) || /image/.test(f.type)) return [f];
+    skipped++;
+    return [];
+  })).then(function (lists) {
+    var list = [].concat.apply([], lists), over = Math.max(0, list.length - MOST_PICTURES);
+    return Promise.all(list.slice(0, MOST_PICTURES).map(function (f) {
+      if (f.failed) return f;
+      return readPixels(f).then(function (d) {
+        d.file = f.name; d.name = baseName(f.name); d.size = f.size; d.handle = f.handle || null; d.dir = f.path || '';
+        return d;
+      }).catch(function (err) {
+        var m = err && String(err.message || '').match(/^too-big:(.+)$/);
+        return { failed: f.name + (m ? ' (' + m[1] + '; this editor opens up to ' + MAX_SIDE + ')' : '') };
+      });
+    })).then(function (all) {
+      var bad = all.filter(function (d) { return d.failed; }).map(function (d) { return d.failed; });
+      if (over) bad.push(over + ' more: ' + MOST_PICTURES + ' pictures is the most at once');
+      return { good: all.filter(function (d) { return !d.failed; }), bad: bad, skipped: skipped };
     });
-  })).then(function (all) {
-    var bad = all.filter(function (d) { return d.failed; }).map(function (d) { return d.failed; });
-    var good = all.filter(function (d) { return !d.failed; });
-    if (!good.length) { say('Could not read ' + bad.join(', '), 'bad'); return; }
+  });
+}
+function someOf(list) { return list.slice(0, 5).join(', ') + (list.length > 5 ? ' and ' + (list.length - 5) + ' more' : ''); }
 
-    // name-0.png and name-1.png become one sprite with two frames. Grouped by the name
-    // the sprite will carry, so Grass-0.png and grass-1.png do not open as two grasses
-    var groups = new Map(), already = {};
-    S.sprites.forEach(function (x) { already[x.key] = 1; });
-    good.forEach(function (d) {
+// ---------- which pictures are frames of one thing ----------
+// Three ways to read a pile of pictures, each a list of groups { key, items, seq, keep }:
+//   folder   every folder is one animation, its pictures in name order
+//   names    the numbers at the ends of the names say (walk-0, walk_01, walk (2), frame003)
+//   each     nothing goes together
+// `seq` is a numbered run, whose files keep their spots when frames are reordered; in the
+// others each file belongs to its frame. `keep` sends frames out under their own names.
+var PACK_NAME = /^[a-z0-9][a-z0-9_-]*-\d+\.png$/i;
+var PLAIN_STEM = /^(frames?|images?|img|sprites?|pics?|pictures?|layers?|tiles?|untitled|)$/i;
+function inOrder(a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }); }
+function wordKey(v) { return cleanName(String(v).trim().replace(/\s+/g, '_')); }
+// the words every name starts with: archer_elven for archer_elven-up-0 and archer_elven-side-1
+function sharedWords(items) {
+  var first = items[0].name.split(/([-_ .]+)/), n = first.length;
+  items.forEach(function (d) {
+    var w = d.name.split(/([-_ .]+)/), i = 0;
+    while (i < n && w[i] === first[i]) i++;
+    n = i;
+  });
+  var s = first.slice(0, n).join('').replace(/[-_ .]+$/, '');
+  return /[a-z]/i.test(s) ? s : '';
+}
+function importPlans(good) {
+  var dirs = new Map();
+  good.forEach(function (d) { if (!dirs.has(d.dir)) dirs.set(d.dir, []); dirs.get(d.dir).push(d); });
+  // a folder goes by whatever of its path tells it from the others
+  var root = null;
+  dirs.forEach(function (_, dir) {
+    var w = dir.split('/'), i = 0;
+    if (!root) { root = w; return; }
+    while (i < root.length && w[i] === root[i]) i++;
+    root = root.slice(0, i);
+  });
+  function dirKey(dir) {
+    var w = dir.split('/');
+    return wordKey(w.slice(root.length).join('-')) || wordKey(w[w.length - 1]);
+  }
+  var plans = { folder: [], names: [], each: [] }, folderish = true, sorted = true;
+  dirs.forEach(function (items, dir) {
+    items.sort(inOrder);
+    var runs = new Map(), byName = [];
+    function run(id, stem, d, idx) {
+      if (!runs.has(id)) runs.set(id, { stem: stem, items: [], strict: id.charAt(0) === 's' });
+      runs.get(id).items.push({ d: d, idx: idx });
+    }
+    items.forEach(function (d) {
+      // name-0 is the packer's own way and always means a frame. Any other number at the
+      // end only does in company: a lone sword2.png is a sword2
       var m = /^(.*[^-])-(\d+)$/.exec(d.name);
-      var key = cleanName(m ? m[1] : d.name) || 'sprite', idx = m ? parseInt(m[2], 10) : 0;
-      var g = groups.get(key);
-      if (!g) { g = []; groups.set(key, g); }
-      g.push({ idx: idx, d: d });
+      if (m) { run('s' + (cleanName(m[1]) || 'sprite'), m[1], d, parseInt(m[2], 10)); return; }
+      m = /^(.*?)[-_ .]*\(?(\d+)\)?$/.exec(d.name);
+      if (m) run('l' + m[1].toLowerCase() + '|' + d.w + 'x' + d.h, m[1], d, parseInt(m[2], 10));
+      else run('n' + d.name, d.name, d, 0);
     });
-    var made = 0, split = 0, renumbered = [], ruled = [], again = [];
-    groups.forEach(function (g, key) {
-      if (already[key]) again.push(key);
-      g.sort(function (a, b) { return a.idx - b.idx; });
-      var w = g[0].d.w, h = g[0].d.h;
-      var same = g.filter(function (e) { return e.d.w === w && e.d.h === h; });
-      var other = g.filter(function (e) { return e.d.w !== w || e.d.h !== h; });
-      // frames must start at 0 with no gaps, so say when the numbering had to change
-      if (same.some(function (e, i) { return e.idx !== i; })) renumbered.push(key);
-      var fam = familyOf(g[0].d.handle) || cleanName($('family').value);
-      var s = makeSprite(cleanName(key) || 'sprite', w, h, same.map(function (e) { return e.d.px; }), fam);
-      s.bytes = same.map(function (e) { return e.d.size || 0; });   // the size of the file as it arrived
-      s.handles = same.map(function (e) { return e.d.handle; }).filter(Boolean);  // the files themselves, for Save over
-      if (s.handles.length) rememberPlace(s.handles[0], null, s.handles[0].dir || '');
-      var rd = autoRule(s);   // a terrain PNG, or one that reads as a grid, arrives ruled
-      if (rd) ruled.push(rd);
-      S.sprites.push(s); made++;
-      other.forEach(function (e) {
-        var lone = makeSprite((cleanName(key) || 'sprite') + '-' + e.idx, e.d.w, e.d.h, [e.d.px], familyOf(e.d.handle) || fam);
-        lone.handles = e.d.handle ? [e.d.handle] : [];
-        S.sprites.push(lone);
-        split++;
+    runs.forEach(function (r) {
+      if (!r.strict && r.items.length < 2) r.stem = r.items[0].d.name;
+      r.items.sort(function (a, b) { return a.idx - b.idx || inOrder(a.d, b.d); });
+      var key = PLAIN_STEM.test(r.stem) && dir ? dirKey(dir) : wordKey(r.stem);
+      var w = r.items[0].d.w, h = r.items[0].d.h, g = { key: key || 'sprite', dir: dir, items: [], seq: true, strict: r.strict, plain: PLAIN_STEM.test(r.stem) };
+      byName.push(g);
+      g.gaps = r.strict && r.items.some(function (e, i) { return e.idx !== i; });
+      r.items.forEach(function (e) {
+        if (e.d.w === w && e.d.h === h) g.items.push(e.d);
+        else byName.push({ key: g.key + '-' + e.idx, dir: dir, items: [e.d], seq: true, odd: true });
       });
     });
-    selectSprite(S.sprites.length - 1);
-    var msg = 'Opened ' + made + (made === 1 ? ' sprite' : ' sprites');
-    if (split) msg += ', ' + split + ' put aside because the sizes did not match';
-    if (renumbered.length) msg += '. Frames of ' + renumbered.join(', ') + ' were renumbered from 0, which is what the packer needs';
-    if (ruled.length === 1) {
-      msg += '. Ruled as a sheet of ' + ruled[0].cols + ' × ' + ruled[0].rows + ' cells of ' + ruled[0].n +
-        ' px. Change it under Tilesheet grid.';
-    } else if (ruled.length) {
-      msg += '. ' + ruled.length + ' of them were ruled as sheets; change that under Tilesheet grid.';
-    }
-    // two sprites of one name save into the same files, so the second must not be a surprise
-    if (again.length) msg += '. ' + again.join(', ') + (again.length > 1 ? ' were' : ' was') + ' already open, so there are two now and saving either writes the same files';
-    if (bad.length) msg += '. Could not read ' + bad.join(', ');
-    if (skipped) msg += '. ' + skipped + ' file(s) were not PNGs';
-    say(msg, bad.length || again.length ? 'bad' : 'good');
-    checkAlpha();
-    scheduleSave();
+    plans.names = plans.names.concat(byName);
+    items.forEach(function (d) {
+      plans.each.push({ key: wordKey(d.name) || 'sprite', dir: dir, items: [d], keep: PACK_NAME.test(d.file) });
+    });
+    // one animation, or one to a size: frames of one sprite are all as big as each other
+    if (byName.length === 1) { plans.folder.push(byName[0]); return; }
+    var sizes = new Map(), shared = sharedWords(items), base = (dir && dirKey(dir)) || wordKey(shared) || 'animation';
+    items.forEach(function (d) { var z = d.w + 'x' + d.h; if (!sizes.has(z)) sizes.set(z, []); sizes.get(z).push(d); });
+    var most = 0;
+    sizes.forEach(function (l) { most = Math.max(most, l.length); });
+    sizes.forEach(function (l, z) {
+      var main = l.length === most && most > 0;
+      if (main) most = -1;
+      plans.folder.push({ key: main ? base : base + '-' + z, dir: dir, items: l, keep: l.every(function (d) { return PACK_NAME.test(d.file); }) });
+    });
+    // is this folder one thing? Its names say so when they all begin alike. In a set of
+    // folders, names that say nothing else (no numbers) and one size will do
+    if (!shared && !(dirs.size > 1 && sizes.size === 1 && items.length <= 64 && !byName.some(function (g) { return g.strict; }))) folderish = false;
   });
+  // two groups of one name would save over each other, so the folder tells them apart
+  ['folder', 'names', 'each'].forEach(function (k) {
+    var seen = {}, count = {};
+    plans[k].forEach(function (g) { count[g.key] = (count[g.key] || 0) + 1; });
+    plans[k].forEach(function (g) {
+      var fk = g.dir ? dirKey(g.dir) : '', key = count[g.key] > 1 && fk && fk !== g.key ? fk + '-' + g.key : g.key, n = 2, base = key;
+      while (seen[key]) key = base + '-' + n++;
+      if (key !== g.key) { g = plans[k][plans[k].indexOf(g)] = Object.assign({}, g, { key: key }); if (k !== 'folder') g.keep = false; }
+      seen[key] = 1;
+    });
+  });
+  plans.guess = folderish ? 'folder' : 'names';
+  plans.loose = dirs.size === 1 && dirs.has('');
+  return plans;
+}
+function samePlan(a, b) {
+  return a.length === b.length && a.every(function (g, i) {
+    return b.some(function (h) { return h.items.length === g.items.length && h.items.every(function (d) { return g.items.indexOf(d) >= 0; }); });
+  });
+}
+
+// ---------- opening ----------
+// `how` settles the question without asking: folder, names or each
+function openFiles(files, how) {
+  closeAddMenu();
+  if (files.length > 40 || Array.prototype.some.call(files, function (f) { return /\.zip$/i.test(f.name); })) say('Reading…');
+  readAll(files).then(function (got) {
+    if (!got.good.length) { say(got.bad.length ? 'Could not read ' + someOf(got.bad) : 'No PNG files in that drop', 'bad'); return; }
+    var plans = importPlans(got.good), opts = [];
+    ['folder', 'names', 'each'].forEach(function (k) {
+      if (!opts.some(function (o) { return samePlan(plans[o], plans[k]); })) opts.push(k);
+    });
+    // numbered runs with company, in the packer's way or as plain frame_000s, have nothing
+    // to ask, so long as no folder says different
+    var clear = (plans.loose || samePlan(plans.folder, plans.names)) &&
+      plans.names.every(function (g) { return g.items.length > 1 && (g.strict || g.plain); });
+    if (how) openGroups(plans[how], got);
+    else if (opts.length === 1 || clear) openGroups(plans.names, got);
+    else askImport(plans, opts, got);
+  }).catch(function (err) { say('Could not open those: ' + (err && err.message || 'something went wrong'), 'bad'); });
+}
+var IMPORT = null;   // what is waiting on the dialog
+function importOpen() { return $('importModal').className === 'show'; }
+function closeImport() { $('importModal').className = ''; IMPORT = null; $('imList').innerHTML = ''; }
+function cancelImport() { closeImport(); say('Nothing was opened'); }
+function askImport(plans, opts, got) {
+  var n = got.good.length, s = spr(), box = $('imList');
+  // plain pictures read the same by name and one by one: the plainer words win, but a lone
+  // rat-0.png is still the rat
+  if (samePlan(plans.names, plans.each)) {
+    plans.each = plans.names;
+    if (opts.indexOf('names') >= 0) opts[opts.indexOf('names')] = 'each';
+  }
+  var pick = opts.indexOf(plans.guess) >= 0 ? plans.guess : (opts.indexOf('names') >= 0 ? 'names' : 'each');
+  if (s && got.good.some(function (d) { return d.w === s.w && d.h === s.h; })) opts = opts.concat('add');
+  IMPORT = { plans: plans, got: got, s: s, pick: pick };
+  $('imHead').textContent = 'Open ' + n + ' pictures';
+  box.innerHTML = '';
+  var WORDS = {
+    folder: plans.loose ? ['One animation.', ' All of them are frames of one sprite.'] : ['An animation a folder.', ' Every picture in a folder is a frame of one sprite.'],
+    names: ['By file name.', ' Numbered files go together: walk-0, walk-1, walk-2 are one sprite.'],
+    each: ['Each on its own.', ' Every picture is its own sprite.'],
+    add: ['Add to ' + (s ? s.key : '') + '.', ' They become more frames of the sprite that is open.']
+  };
+  opts.forEach(function (k) {
+    var l = document.createElement('label'), r = document.createElement('input'), t = document.createElement('span'), b = document.createElement('b');
+    l.className = 'master';
+    r.type = 'radio'; r.name = 'imHow'; r.value = k; r.checked = k === pick;
+    r.onchange = function () { IMPORT.pick = k; drawImportNote(); };
+    b.textContent = WORDS[k][0];
+    t.appendChild(b); t.appendChild(document.createTextNode(WORDS[k][1]));
+    l.appendChild(r); l.appendChild(t); box.appendChild(l);
+  });
+  drawImportNote();
+  $('importModal').className = 'show';
+  $('bImportGo').focus();
+}
+function drawImportNote() {
+  var k = IMPORT.pick, s = IMPORT.s;
+  if (k === 'add') {
+    var fit = IMPORT.got.good.filter(function (d) { return d.w === s.w && d.h === s.h; }).length;
+    $('imNote').textContent = fit + (fit === 1 ? ' frame' : ' frames') + (fit < IMPORT.got.good.length ? '; the rest are another size and are left out' : '') + '.';
+    return;
+  }
+  var g = IMPORT.plans[k];
+  $('imNote').textContent = g.length + (g.length === 1 ? ' sprite: ' : ' sprites: ') +
+    someOf(g.map(function (x) { return x.key + (x.items.length > 1 ? ' (' + x.items.length + ' frames)' : ''); })) + '.';
+}
+$('bImportGo').onclick = function () {
+  var im = IMPORT;
+  if (!im) return;
+  closeImport();
+  if (im.pick === 'add') addPictures(im.s, im.got); else openGroups(im.plans[im.pick], im.got);
+};
+$('bImportClose').onclick = cancelImport;
+$('importModal').onclick = function (e) { if (e.target === this) cancelImport(); };
+$('importModal').onkeydown = function (e) { if (e.key === 'Enter' && e.target.type === 'radio') { e.preventDefault(); $('bImportGo').click(); } };
+function openGroups(groups, got) {
+  var already = {}, odd = 0, renumbered = [], ruled = [], again = [], wrote = {}, clash = false, at = S.sprites.length;
+  S.sprites.forEach(function (x) { already[x.key] = 1; });
+  var typed = cleanName($('family').value);
+  groups.forEach(function (g) {
+    var first = g.items[0], key = cleanName(g.key) || 'sprite';
+    if (already[key]) again.push(key);
+    if (g.gaps) renumbered.push(key);
+    if (g.odd) odd++;
+    // files that are just what this sprite would write need no remembering
+    var plain = g.seq && g.items.every(function (d, i) { return d.file === key + '-' + i + '.png'; });
+    if (!g.seq) g.items.forEach(function (d) {
+      d.px.file = d.file;
+      if (!g.keep) return;
+      if (wrote[d.file]) clash = true;
+      wrote[d.file] = 1;
+    });
+    var s = makeSprite(key, first.w, first.h, g.items.map(function (d) { return d.px; }), familyOf(first) || typed);
+    if (!plain) { s.fileKey = key; s.keepNames = !!g.keep; if (g.seq) s.places = g.items.map(function (d) { return d.file; }); }
+    s.bytes = g.items.map(function (d) { return d.size || 0; });   // the size of each file as it arrived
+    s.handles = g.items.map(function (d) { return d.handle; }).filter(Boolean);  // the files themselves, for Save over
+    if (s.handles.length) rememberPlace(s.handles[0], null, s.handles[0].dir || '');
+    var rd = autoRule(s);   // a terrain PNG, or one that reads as a grid, arrives ruled
+    if (rd) ruled.push(rd);
+    S.sprites.push(s);
+  });
+  var made = S.sprites.length - at;
+  selectSprite(S.sprites.length - 1);
+  var msg = 'Opened ' + made + (made === 1 ? ' sprite' : ' sprites');
+  if (made === 1 && spr().frames.length > 1) msg += ' with ' + spr().frames.length + ' frames';
+  if (odd) msg += ', ' + odd + ' put aside because the sizes did not match';
+  if (renumbered.length) msg += '. Frames of ' + someOf(renumbered) + ' were renumbered from 0, which is what the packer needs';
+  if (ruled.length === 1) {
+    msg += '. Ruled as a sheet of ' + ruled[0].cols + ' × ' + ruled[0].rows + ' cells of ' + ruled[0].n +
+      ' px. Change it under Tilesheet grid.';
+  } else if (ruled.length) {
+    msg += '. ' + ruled.length + ' of them were ruled as sheets; change that under Tilesheet grid.';
+  }
+  // two sprites of one name save into the same files, so the second must not be a surprise
+  if (again.length) msg += '. ' + someOf(again) + (again.length > 1 ? ' were' : ' was') + ' already open, so there are two now and saving either writes the same files';
+  if (clash) msg += '. Some of them hold files of the same names, so save those into different folders';
+  if (got.bad.length) msg += '. Could not read ' + someOf(got.bad);
+  if (got.skipped) msg += '. ' + got.skipped + ' file(s) were not PNGs';
+  say(msg, got.bad.length || again.length ? 'bad' : 'good');
+  checkAlpha();
+  scheduleSave();
+}
+// more frames for a sprite that is open, from the From file button or a drop on its row
+function addFiles(s, files) {
+  readAll(files).then(function (got) { got.good.sort(function (a, b) { return a.dir.localeCompare(b.dir) || inOrder(a, b); }); addPictures(s, got); });
+}
+function addPictures(s, got) {
+  // the files take a moment; the sprite they were asked for may be closed by now, or not
+  // the one on screen, and they go to it either way or nowhere
+  if (S.sprites.indexOf(s) < 0) { say('That sprite was closed before the file came in', 'bad'); return; }
+  var wrong = [], was = s.frames.length;
+  // a paste or a move still floating over the sprite is set down first, as its own step
+  if (drag && drag.s === s) endDrag();
+  if (lift && lift.s === s) dropSelection();
+  got.good.forEach(function (d) {
+    if (d.w !== s.w || d.h !== s.h) { wrong.push(d.w + 'x' + d.h); return; }
+    s.frames.push(d.px);
+  });
+  var n = s.frames.length - was;
+  if (n) {
+    if (s === spr()) dropSelection();   // the box was drawn on the frame being left
+    s.cur = s.frames.length - 1;
+  }
+  commit(s); checkAlpha(); redraw();
+  var msg = 'Added ' + n + (n === 1 ? ' frame' : ' frames') + ' to ' + s.key;
+  if (wrong.length) msg += '. ' + wrong.length + (wrong.length === 1 ? ' was' : ' were') + ' a different size (' + someOf(wrong) + ') and skipped';
+  if (got.bad.length) msg += '. Could not read ' + someOf(got.bad);
+  say(msg, (wrong.length || got.bad.length || !n) ? 'bad' : 'good');
 }
 function checkAlpha() {
   var s = spr();
@@ -5318,7 +5861,7 @@ function handleFor(s, name) {
 }
 function canSaveOver(s) {
   if (!s || !s.handles || !s.handles.length) return false;
-  return exportNames(s).some(function (n) { return !!handleFor(s, n); });
+  return placeNames(s).some(function (n) { return !!handleFor(s, n); });
 }
 function askWrite(h) {
   var opt = { mode: 'readwrite' };
@@ -5390,6 +5933,7 @@ function saveOver(force) {
     return false;
   }
 
+  names = placeNames(s);
   var inPlace = [], fresh = [];
   names.forEach(function (n, i) {
     var h = handleFor(s, n);
@@ -5646,20 +6190,23 @@ buildTools();
 drawKeys();
 setTool('pencil');
 setColor(S.color);
-GROUNDS.forEach(function (g) {
-  var b = document.createElement('b');
-  b.style.background = g.tiles[0];
-  b.className = g.id === S.ground.id ? 'on' : '';
-  b.title = g.name;
-  asButton(b, 'Ground: ' + g.name);
-  b.onclick = function () {
-    S.ground = g;
-    Array.prototype.forEach.call($('bgs').children, function (n) { n.className = ''; });
-    b.className = 'on';
-    drawPreview(); drawFrames();
-  };
-  $('bgs').appendChild(b);
-});
+function drawGrounds() {
+  var box = $('bgs'), fk = focusMark(box);
+  box.innerHTML = '';
+  GROUNDS.forEach(function (g) {
+    var b = document.createElement('b'), a = GROUND_ART[g.id];
+    b.style.background = a ? 'center/cover url("' + a.pngs[0] + '")' : g.tiles[0];
+    b.style.imageRendering = 'pixelated';
+    b.className = g.id === S.ground.id ? 'on' : '';
+    b.title = g.name + '. Right click to use your own tiles';
+    asButton(b, 'Ground: ' + g.name);
+    b.onclick = function () { S.ground = g; drawGrounds(); drawPreview(); drawFrames(); };
+    b.oncontextmenu = function (e) { S.ground = g; drawGrounds(); drawPreview(); drawFrames(); groundMenu(e, g); };
+    box.appendChild(b);
+  });
+  focusBack(box, fk);
+}
+drawGrounds();
 SCALES.forEach(function (n) {
   var b = document.createElement('button');
   b.textContent = n + '\u00d7';
@@ -5710,10 +6257,10 @@ $('bOpen').onclick = function () {
   if (pickerBroken || !window.showOpenFilePicker) { $('file').click(); return; }
   callPicker(window.showOpenFilePicker, {
     multiple: true,
-    types: [{ description: 'PNG images', accept: { 'image/png': ['.png'] } }]
+    types: [{ description: 'PNG images and zips', accept: { 'image/png': ['.png'], 'application/zip': ['.zip'] } }]
   }).then(function (hs) {
     return Promise.all(hs.map(function (h) {
-      return h.getFile().then(function (f) { f.handle = h; return f; });
+      return h.getFile().then(function (f) { f.handle = h; f.path = h.path || ''; return f; });
     })).then(function (files) { if (files.length) openFiles(files); });
   }).catch(function (err) {
     if (err && err.name === 'AbortError') return;   // the picker was closed, nothing to open
@@ -5721,36 +6268,26 @@ $('bOpen').onclick = function () {
     $('file').click();
   });
 };
+// a folder: Chrome and Edge hand one over writable, the others as a plain list of files.
+// The Mac app takes folders in Open itself
+$('bOpenDir').onclick = function () {
+  closeAddMenu();
+  if (!window.showDirectoryPicker) { $('dirFile').click(); return; }
+  callPicker(window.showDirectoryPicker, {}).then(function (h) {
+    return walkHandle(h, h.name, []).then(openFiles);
+  }).catch(function (err) { if (!err || err.name !== 'AbortError') $('dirFile').click(); });
+};
+$('dirFile').onchange = function (e) {
+  var list = Array.prototype.slice.call(e.target.files);
+  list.forEach(function (f) { f.path = (f.webkitRelativePath || '').replace(/\/?[^\/]*$/, ''); });
+  e.target.value = '';
+  if (list.length) openFiles(list);
+};
 $('file').onchange = function (e) { openFiles(e.target.files); e.target.value = ''; };
 $('fileFrame').onchange = function (e) {
   var s = spr(), files = Array.prototype.slice.call(e.target.files);
   e.target.value = '';
-  if (!s || !files.length) return;
-  Promise.all(files.map(function (f) {
-    return readPixels(f).catch(function () { return { failed: f.name }; });
-  })).then(function (all) {
-    // the files take a moment; the sprite they were asked for may be closed by now, or
-    // not the one on screen, and they go to it either way or nowhere
-    if (S.sprites.indexOf(s) < 0) { say('That sprite was closed before the file came in', 'bad'); return; }
-    var wrong = [], unread = [], was = s.frames.length;
-    // a paste or a move still floating over the sprite is set down first, as its own step
-    if (drag && drag.s === s) endDrag();
-    if (lift && lift.s === s) dropSelection();
-    all.forEach(function (d) {
-      if (d.failed) { unread.push(d.failed); return; }
-      if (d.w !== s.w || d.h !== s.h) { wrong.push(d.w + 'x' + d.h); return; }
-      s.frames.push(d.px);
-    });
-    if (s.frames.length > was) {
-      if (s === spr()) dropSelection();   // the box was drawn on the frame being left
-      s.cur = s.frames.length - 1;
-    }
-    commit(s); checkAlpha(); redraw();
-    var msg = 'Added ' + (all.length - wrong.length - unread.length) + ' frame(s)';
-    if (wrong.length) msg += '. ' + wrong.length + ' were a different size (' + wrong.join(', ') + ') and were skipped';
-    if (unread.length) msg += '. Could not read ' + unread.join(', ');
-    say(msg, (wrong.length || unread.length) ? 'bad' : 'good');
-  });
+  if (s && files.length) addFiles(s, files);
 };
 $('bNew').onclick = function () {
   closeAddMenu();
@@ -5952,14 +6489,19 @@ $('bPlay2').onclick = function () { setPlaying(!S.playing); };
 $('bEditRefs').onclick = function () { refsEditing = !refsEditing; drawRefs(); };
 $('bAddRef').onclick = function () { addRefSprite($('refDraft').value); $('refDraft').value = ''; };
 $('refDraft').onkeydown = function (e) { if (e.key === 'Enter') { addRefSprite(this.value); this.value = ''; } };
-$('bRefPng').onclick = function () { $('refFile').click(); };
+$('bRefPng').onclick = function () { pickArt(function (all) { all.forEach(function (d) { addRefPng(d.label, d.uri); }); }); };
+$('bGround').onclick = function (e) { groundMenu(e, S.ground); };
 $('refFile').onchange = function (e) {
-  var files = Array.prototype.slice.call(e.target.files);
-  e.target.value = '';
-  files.forEach(function (f) {
-    readPixels(f).then(function (d) {
-      addRefPng(baseName(f.name).replace(/-\d+$/, ''), rawCanvas({ w: d.w, h: d.h, frames: [d.px] }, 0).toDataURL('image/png'));
-    }).catch(function () { say('Could not read ' + f.name, 'bad'); });
+  var files = Array.prototype.slice.call(e.target.files), then = artFor;
+  e.target.value = ''; artFor = null;
+  if (!files.length || !then) return;
+  readAll(files).then(function (got) {
+    got.good.sort(inOrder).forEach(function (d) {
+      d.label = d.name.replace(/-\d+$/, '');
+      d.uri = rawCanvas({ w: d.w, h: d.h, frames: [d.px] }, 0).toDataURL('image/png');
+    });
+    if (got.good.length) then(got.good);
+    if (got.bad.length) say('Could not read ' + someOf(got.bad), 'bad');
   });
 };
 $('bEditRules').onclick = function () { rulesEditing = !rulesEditing; drawRulesEdit(); };
@@ -6319,24 +6861,22 @@ window.addEventListener('drop', function (e) {
   if (spriteDrag !== null) { spriteDrag = null; drawStrip(); return; }
   var dt = e.dataTransfer;
   if (!dt) return;
-  // ask for writable handles while the event is still alive; the items are gone after it.
-  // Both calls per item have to happen now, before anything awaits.
-  if (dt.items && dt.items.length && dt.items[0].getAsFileSystemHandle) {
-    var picks = Array.prototype.map.call(dt.items, function (it) {
-      if (it.kind !== 'file') return Promise.resolve(null);
-      var f = it.getAsFile();
-      return it.getAsFileSystemHandle().then(function (h) {
-        if (f && h && h.kind === 'file') f.handle = h;
-        return f;
-      }, function () { return f; });
-    });
-    Promise.all(picks).then(function (files) {
-      files = files.filter(Boolean);
-      if (files.length) openFiles(files);
+  // let go over the frames row, with a sprite open, they are more frames for it. The veil
+  // covers the window, so it is where the pointer is that says, not what it is over
+  var into = spr(), r = $('stagebar').getBoundingClientRect();
+  if (into && !(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)) into = null;
+  var go = function (files) { if (into) addFiles(into, files); else openFiles(files); };
+  // everything is asked for while the event is still alive, before anything awaits: the
+  // items are gone after it
+  if (dt.items && dt.items.length && (dt.items[0].getAsFileSystemHandle || dt.items[0].webkitGetAsEntry)) {
+    Promise.all(Array.prototype.map.call(dt.items, takeItem)).then(function (lists) {
+      var files = [].concat.apply([], lists);
+      if (files.length) go(files);
+      else say('No PNG files in that drop', 'bad');
     });
     return;
   }
-  if (dt.files && dt.files.length) openFiles(dt.files);
+  if (dt.files && dt.files.length) go(dt.files);
 });
 
 // keys
@@ -6429,6 +6969,10 @@ window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { e.preventDefault(); closeSheetModal(); }
     return;
   }
+  if (importOpen()) {
+    if (e.key === 'Escape') { e.preventDefault(); cancelImport(); }
+    return;
+  }
   if (splitModalOpen()) {
     if (e.key === 'Escape') { e.preventDefault(); closeSplitModal(); }
     return;
@@ -6517,7 +7061,8 @@ window.addEventListener('keydown', function (e) {
   if (t !== 'INPUT' && t !== 'TEXTAREA') return;
   var shut = [[genOpen, closeGen], [settingsOpen, closeSettings], [sizeOpen, closeSizeModal],
     [sheetModalOpen, closeSheetModal], [splitModalOpen, closeSplitModal],
-    [newSheetModalOpen, closeNewSheetModal], [addSheetModalOpen, closeAddToSheetModal]];
+    [newSheetModalOpen, closeNewSheetModal], [addSheetModalOpen, closeAddToSheetModal],
+    [importOpen, cancelImport]];
   for (var i = 0; i < shut.length; i++) {
     if (shut[i][0]()) { e.preventDefault(); e.target.blur(); shut[i][1](); return; }
   }
@@ -6525,7 +7070,7 @@ window.addEventListener('keydown', function (e) {
 });
 // Tab stays inside an open dialog, round and round, rather than wandering off into the
 // panels behind the veil where nothing it lands on can be seen or pressed
-var MODAL_IDS = ['settings', 'gen', 'sizeModal', 'sheetModal', 'splitModal', 'newSheetModal', 'addSheetModal'];
+var MODAL_IDS = ['settings', 'gen', 'sizeModal', 'sheetModal', 'splitModal', 'newSheetModal', 'addSheetModal', 'importModal'];
 window.addEventListener('keydown', function (e) {
   if (e.key !== 'Tab' || e.defaultPrevented) return;
   var box = null;
