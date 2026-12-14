@@ -246,9 +246,13 @@ Plain words about how it behaves:
 - A frame added since opening has no file yet, so that one goes to downloads, and the
   status line says so: put it next to the others.
 - Renaming the sprite makes the names stop matching the files, so the button greys out
-  and Export takes over. Same if the sprite was only brought back from browser storage:
-  the browser cannot keep file permissions across visits, so open the files again to get
-  the button back.
+  and Export takes over. Same in a browser if the sprite was only brought back from its
+  storage: a browser cannot keep file permissions across visits.
+- **The Mac app keeps the links**, through updates and restarts (from version 1.2). As they
+  come back it compares each sprite with its files, and says **File changed** when something
+  else has changed one since you saved.
+- Where a link is lost, open the files again. A sprite that is already in the list is linked
+  back to them, with any edits it has kept, rather than opened a second time.
 
 ## Generating with PixelLab
 

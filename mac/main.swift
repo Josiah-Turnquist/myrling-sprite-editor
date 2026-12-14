@@ -29,7 +29,86 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
   // its number
   private func newId(_ kind: String) -> String { kind + UUID().uuidString }
 
-  // a new page starts with no grants: handles belong to the page they were handed to
+  // Every file and folder handed out is also written down by its id, so a page loaded again
+  // after an update, or the app opened another day, can have the same ones back. The page
+  // asks by id and only ever gets what it was given before: it never names a path.
+  private struct Link: Codable { let path: String; let folder: Bool; var used: Double }
+  private static let mostLinks = 5000
+  private let linksFile: URL
+  private var links: [String: Link] = [:]
+  private var linkIds: [String: String] = [:]   // path -> its id, so a file opened twice is one link
+  private var linksWaiting = false
+
+  init(folder: URL) {
+    linksFile = folder.appendingPathComponent("links.json")
+    super.init()
+    if let data = try? Data(contentsOf: linksFile), let kept = try? JSONDecoder().decode([String: Link].self, from: data) {
+      links = kept
+      for (id, l) in kept { linkIds[(l.folder ? "d" : "f") + l.path] = id }
+    }
+  }
+
+  private func grant(_ url: URL, folder: Bool = false) -> String {
+    let kind = folder ? "d" : "f"
+    let id = linkIds[kind + url.path] ?? newId(kind)
+    if folder { dirs[id] = url } else { files[id] = url }
+    links[id] = Link(path: url.path, folder: folder, used: Date().timeIntervalSince1970)
+    linkIds[kind + url.path] = id
+    saveLinksSoon()
+    return id
+  }
+
+  // opening a folder grants hundreds at once, so they are written together a moment later
+  private func saveLinksSoon() {
+    guard !linksWaiting else { return }
+    linksWaiting = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.saveLinks() }
+  }
+  func saveLinks() {
+    guard linksWaiting else { return }
+    linksWaiting = false
+    if links.count > BridgeHandler.mostLinks {
+      for (id, l) in links.sorted(by: { $0.value.used < $1.value.used }).prefix(links.count - BridgeHandler.mostLinks) {
+        links[id] = nil
+        linkIds[(l.folder ? "d" : "f") + l.path] = nil
+      }
+    }
+    do { try JSONEncoder().encode(links).write(to: linksFile, options: .atomic) }
+    catch { NSLog("Myrling: could not write down the file links (%@)", "\(error)") }
+  }
+
+  // the same files again, for the ids a page kept. One that is not there now is left out
+  // but stays written down: it may be on a disk that is not plugged in today
+  private func relink(_ body: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
+    var out: [String: [String: Any]] = [:]
+    for id in ((body["ids"] as? [String]) ?? []).prefix(BridgeHandler.mostLinks) {
+      guard out[id] == nil, let l = links[id] else { continue }
+      let url = URL(fileURLWithPath: l.path)
+      var isDir: ObjCBool = false
+      guard FileManager.default.fileExists(atPath: l.path, isDirectory: &isDir), isDir.boolValue == l.folder else { continue }
+      if l.folder { dirs[id] = url } else { files[id] = url }
+      links[id]?.used = Date().timeIntervalSince1970
+      out[id] = ["name": url.lastPathComponent, "folder": l.folder,
+                 "dir": l.folder ? url.path : url.deletingLastPathComponent().path]
+    }
+    if !out.isEmpty { saveLinksSoon() }
+    reply(["links": out], nil)
+  }
+
+  // what a granted file holds now, or a PNG in a granted folder
+  private func read(_ body: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
+    var url: URL?
+    if let id = body["id"] as? String { url = files[id] }
+    else if let d = body["dir"] as? String, let dir = dirs[d], let name = body["name"] as? String,
+            BridgeHandler.plainName(name) { url = dir.appendingPathComponent(name) }
+    guard let from = url, let v = try? from.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
+          v.isRegularFile == true, (v.fileSize ?? 0) <= BridgeHandler.mostBytes, let data = try? Data(contentsOf: from) else {
+      reply(nil, "Nothing to read"); return
+    }
+    reply(["bytes": data.base64EncodedString()], nil)
+  }
+
+  // a new page starts with nothing in hand, and gets back only what it asks for by id
   func forget() {
     files = [:]
     dirs = [:]
@@ -108,6 +187,8 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
     case "claimin": claimIn(body, replyHandler)
     case "pickdir": pickDir(replyHandler)
     case "writeto": writeTo(body, replyHandler)
+    case "relink": relink(body, replyHandler)
+    case "read": read(body, replyHandler)
     case "pixellab": pixellab(body, replyHandler)
     default: replyHandler(nil, "Unknown op " + op)
     }
@@ -127,8 +208,7 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
       for (url, path) in panel.urls.flatMap(BridgeHandler.pictures) {
         guard total < BridgeHandler.mostPicked, let data = try? Data(contentsOf: url) else { continue }
         total += data.count
-        let id = self.newId("f")
-        self.files[id] = url
+        let id = self.grant(url)
         out.append(["id": id, "name": url.lastPathComponent, "bytes": data.base64EncodedString(),
                     "dir": url.deletingLastPathComponent().path, "path": path])
       }
@@ -171,8 +251,7 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
     let url = way.dropFirst().reduce(top) { $0.appendingPathComponent($1) }
     guard url.resolvingSymlinksInPath().path == url.path, url.path.hasPrefix(top.path + "/"),
           (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { reply([:], nil); return }
-    let id = newId("f")
-    files[id] = url
+    let id = grant(url)
     reply(["id": id, "dir": url.deletingLastPathComponent().path], nil)
   }
 
@@ -182,8 +261,7 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
     guard list.count == 1, let url = list.first, !BridgeHandler.isFolder(url) else { reply([:], nil); return }
     // each file is handed out once
     dropped[name]?.removeAll { $0 == url }
-    let id = newId("f")
-    files[id] = url
+    let id = grant(url)
     reply(["id": id, "dir": url.deletingLastPathComponent().path], nil)
   }
 
@@ -197,8 +275,7 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
     panel.begin { resp in
       guard resp == .OK, let url = panel.urls.first else { reply(["cancelled": true], nil); return }
       self.notePlace(url, isDirectory: true)
-      let id = self.newId("d")
-      self.dirs[id] = url
+      let id = self.grant(url, folder: true)
       reply(["id": id, "name": url.lastPathComponent, "path": url.path], nil)
     }
   }
@@ -611,7 +688,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   var webView: DropCatchingWebView!
   let store = PageStore()
   lazy var updater = Updater(store: store)
-  let bridge = BridgeHandler()
+  lazy var bridge = BridgeHandler(folder: store.file.deletingLastPathComponent().deletingLastPathComponent())
   // the one page this window is for; set by load(), and the only place it may navigate
   private var page: URL?
   private let autoKey = "myrlingAutoUpdate"
@@ -861,6 +938,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   // first: its own handler writes only when something is waiting to be written.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let webView = webView else { return .terminateNow }
+    bridge.saveLinks()
     var answered = false
     // run loop timers, not the main queue: AppKit waits for the answer in a modal run
     // loop, and when the quit began inside a main-queue block that queue cannot drain
@@ -878,7 +956,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     return .terminateLater
   }
 
-  // a fresh page starts without the old page's file grants
+  // a fresh page starts without the old page's file grants, and asks for its own back
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { bridge.forget() }
 
   // if WebKit's page process dies (memory, a crash), the window would sit blank until

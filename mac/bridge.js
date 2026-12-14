@@ -23,15 +23,20 @@
     for (j = 0; j < all.length; j += 0x8000) s += String.fromCharCode.apply(null, all.subarray(j, j + 0x8000));
     return btoa(s);
   }
+  function readBack(op) {
+    return port.postMessage(op).then(function (r) { return bytesFromB64(r.bytes); });
+  }
   function makeHandle(rec) {
     return {
       kind: 'file',
+      id: rec.id,   // kept with the sprite, to ask for this same file after a reload
       name: rec.name,
       dir: rec.dir || '',   // where the file really lives, so the page can say so
       path: rec.path || '',   // and the folder it was picked as part of, if one was
       getFile: function () {
-        if (!rec.bytes) return Promise.reject(new Error('no bytes came with this handle'));
-        return Promise.resolve(new File([bytesFromB64(rec.bytes)], rec.name, { type: 'image/png' }));
+        return (rec.bytes ? Promise.resolve(bytesFromB64(rec.bytes)) : readBack({ op: 'read', id: rec.id })).then(function (b) {
+          return new File([b], rec.name, { type: 'image/png' });
+        });
       },
       queryPermission: function () { return Promise.resolve('granted'); },
       requestPermission: function () { return Promise.resolve('granted'); },
@@ -42,6 +47,36 @@
           close: function () {
             return port.postMessage({ op: 'write', id: rec.id, bytes: b64FromBuffers(parts) })
               .then(function () { });
+          }
+        });
+      }
+    };
+  }
+  function makeFolder(r) {
+    return {
+      kind: 'directory',
+      id: r.id,
+      name: r.name,
+      dir: r.path,
+      queryPermission: function () { return Promise.resolve('granted'); },
+      requestPermission: function () { return Promise.resolve('granted'); },
+      getFileHandle: function (fname) {
+        return Promise.resolve({
+          kind: 'file',
+          name: fname,
+          dir: r.path,
+          getFile: function () {
+            return readBack({ op: 'read', dir: r.id, name: fname }).then(function (b) { return new File([b], fname, { type: 'image/png' }); });
+          },
+          createWritable: function () {
+            var parts = [];
+            return Promise.resolve({
+              write: function (blob) { return blob.arrayBuffer().then(function (ab) { parts.push(ab); }); },
+              close: function () {
+                return port.postMessage({ op: 'writeto', dir: r.id, name: fname, bytes: b64FromBuffers(parts) })
+                  .then(function () { });
+              }
+            });
           }
         });
       }
@@ -66,6 +101,17 @@
       return r && r.id ? makeHandle({ id: r.id, name: path.split('/').pop(), dir: r.dir }) : null;
     }, function () { return null; });
   };
+  // the files and folders behind ids the page kept, as handles again: { id: handle }
+  window.myrlingRelink = function (ids) {
+    return port.postMessage({ op: 'relink', ids: ids }).then(function (r) {
+      var out = {}, got = (r && r.links) || {};
+      Object.keys(got).forEach(function (id) {
+        var l = got[id];
+        out[id] = l.folder ? makeFolder({ id: id, name: l.name, path: l.dir }) : makeHandle({ id: id, name: l.name, dir: l.dir });
+      });
+      return out;
+    });
+  };
   // the folder picker: a chosen directory comes back as a handle whose getFileHandle
   // hands out writable file handles inside it, which is all the page asks of it
   window.showDirectoryPicker = window.showDirectoryPicker || function () {
@@ -75,30 +121,7 @@
         e.name = 'AbortError';
         throw e;
       }
-      return {
-        kind: 'directory',
-        name: r.name,
-        dir: r.path,
-        queryPermission: function () { return Promise.resolve('granted'); },
-        requestPermission: function () { return Promise.resolve('granted'); },
-        getFileHandle: function (fname) {
-          return Promise.resolve({
-            kind: 'file',
-            name: fname,
-            dir: r.path,
-            createWritable: function () {
-              var parts = [];
-              return Promise.resolve({
-                write: function (blob) { return blob.arrayBuffer().then(function (ab) { parts.push(ab); }); },
-                close: function () {
-                  return port.postMessage({ op: 'writeto', dir: r.id, name: fname, bytes: b64FromBuffers(parts) })
-                    .then(function () { });
-                }
-              });
-            }
-          });
-        }
-      };
+      return makeFolder(r);
     });
   };
   window.showOpenFilePicker = function () {
