@@ -36,6 +36,14 @@ them, and turns red when the packer would refuse it; either one jumps to the Che
 tab. **+** in the Sprites panel opens PNGs or starts a blank sprite, and the small ×
 beside a sprite closes it (twice, on purpose).
 
+**Clean up AI art…** in the same menu takes the big, blurry pictures of pixel art that
+image generators make (PNG, JPEG, WebP or GIF) and turns each into a real sprite. It finds
+the block size the picture was drawn in and reads one colour per block, takes off a plain
+backdrop or border, merges shades that are nearly the same, and, if the drawing is still
+bigger than the size you ask for (16 by default), shrinks it without blending, keeping eyes
+and outlines one pixel wide. It shows a few ways of shrinking, closest first, for you to
+pick. Clean art that is already small comes through untouched.
+
 ## Made for one game, useful for yours
 
 The rules baked into this editor — square frames, at most 32 colours, every pixel fully
