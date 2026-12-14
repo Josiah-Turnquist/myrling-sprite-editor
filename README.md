@@ -214,9 +214,11 @@ Export: press it (or `Cmd + S` / `Ctrl + S`) and your edits are written straight
 originals, wherever they live — open them from your game's art folder and there is no
 moving files about at all.
 
-The button is greyed out until the sprite in front of you actually came from files this
-session — hover it and it says exactly what to do to turn it on. In Firefox and Safari it
-never appears, because those browsers do not let a page write files.
+When the sprite in front of you has no files or folder to go to, the button reads
+**Save…**: it asks for a folder, then saves there. Pick one of the game's `art-live` folders
+and every other sprite from that folder that had lost its link is joined to it too. In
+Firefox and Safari the button never appears, because those browsers do not let a page write
+files.
 
 The destination is yours to change before saving: click the path in the top bar and a
 real folder picker opens, the path then shows the folder you chose, and Save writes every frame
@@ -245,8 +247,8 @@ Plain words about how it behaves:
   **Save anyway?** for a second press, the same way Close asks twice.
 - A frame added since opening has no file yet, so that one goes to downloads, and the
   status line says so: put it next to the others.
-- Renaming the sprite makes the names stop matching the files, so the button greys out
-  and Export takes over. Same in a browser if the sprite was only brought back from its
+- Renaming the sprite makes the names stop matching the files, so Save asks for a folder.
+  Same in a browser if the sprite was only brought back from its
   storage: a browser cannot keep file permissions across visits.
 - **The Mac app keeps the links**, through updates and restarts (from version 1.2). As they
   come back it compares each sprite with its files, and says **File changed** when something
