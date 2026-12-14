@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.14.2">
+<meta name="myrling-version" content="2026.12.14.3">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -125,6 +125,8 @@ if (location.hash === '#forget') {
   }
   .pill.bad{background:rgba(209,104,90,.12); border-color:rgba(209,104,90,.45); color:#eda99c}
   .pill.ok{background:rgba(113,163,92,.12); border-color:rgba(113,163,92,.4); color:#9fcf8c}
+  #savePill{cursor:default}
+  #savePill.same{background:transparent; border-color:var(--line); color:var(--dim)}
 
   /* left column */
   #leftcol{
@@ -150,6 +152,12 @@ if (location.hash === '#forget') {
   .item .t span{color:var(--dim); font-size:10px; white-space:nowrap}
   .item.on .t span{color:#b8c6da}
   .item .flag{flex:0 0 6px; width:6px; height:6px; border-radius:2px; background:var(--bad)}
+  /* not in its file yet: an amber dot. Saved since it was opened: a green tick */
+  .item .sv{flex:0 0 10px; width:10px; height:10px; display:flex; align-items:center; justify-content:center; font:700 11px/10px var(--mono); color:#9fcf8c}
+  .item .sv.no::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--warn)}
+  .item .sv.yes::before{content:"\2713"}
+  #unsavedN{font-size:11px; color:var(--warn); cursor:pointer; margin-left:auto; margin-right:4px}
+  #unsavedN:hover{color:var(--hot)}
   .item.markT{box-shadow:0 -3px 0 -1px var(--green)}
   .item.markB{box-shadow:0 3px 0 -1px var(--green)}
   .item .x{color:var(--dim); font-size:13px; padding:0 3px; display:none; line-height:1}
@@ -507,6 +515,7 @@ if (location.hash === '#forget') {
     <span class="dim">/</span>
     <input id="key" type="text" placeholder="treeent" title="The sprite's name. Files are name-0.png, name-1.png">
     <span id="dimNote" class="dim" style="font:11px var(--mono); flex:none"></span>
+    <span id="savePill" class="pill" style="display:none"></span>
     <span id="pbPath" class="pick" role="button" tabindex="0" title="Where saving writes. Click to pick a different folder.">art-live/creatures/</span>
     <div style="flex:1"></div>
     <span id="lookPill" class="pill" role="button" tabindex="0" style="display:none"></span>
@@ -527,6 +536,7 @@ if (location.hash === '#forget') {
   <div id="leftcol">
     <div id="spritesPanel" class="panel">
       <div class="ph"><span class="lab">Sprites</span>
+        <span id="unsavedN" role="button" tabindex="0" style="display:none"></span>
         <button id="bAdd" class="quiet icon" title="Open PNGs, or start a new sprite">+</button></div>
       <div id="addMenu">
         <button id="bOpen" title="PNGs or a zip of them"><svg viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.5A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg>Open&hellip;</button>
@@ -888,6 +898,7 @@ if (location.hash === '#forget') {
   <div class="box" role="dialog" aria-label="Clean up AI art">
     <div class="mhd"><span>Clean up AI art</span><button id="bAiClose">Cancel</button></div>
     <div class="pad">
+      <div id="aiWhy" style="margin:0 0 8px; display:none"></div>
       <div class="hint" style="margin:0 0 8px">Finds the real pixels under the blur, takes the backdrop off, merges shades that are nearly the same and shrinks the drawing to fit. Click the version you like.</div>
       <div class="shgrid">
         <span class="hint">Size</span><input id="aiSize" type="number" min="4" max="256" value="16">
@@ -899,6 +910,7 @@ if (location.hash === '#forget') {
         <label class="master"><input type="radio" name="aiHow" value="frames"><span><b>One sprite</b> <span class="hint">with these as its frames, in this order</span></span></label>
       </div>
       <div class="row" style="margin-top:10px"><button id="bAiGo" class="primary" style="width:100%">Open</button></div>
+      <div class="row" style="margin-top:6px"><button id="bAiFull" style="width:100%; display:none">Open at full size</button></div>
     </div>
   </div>
 </div>
@@ -1464,6 +1476,56 @@ function sameAsHead(s) {
   if (!sameGrid(a.sheet, sheetOf(s))) return false;
   for (var i = 0; i < s.frames.length; i++) if (!samePixels(s.frames[i], a.frames[i])) return false;
   return true;
+}
+// ---------- is it saved ----------
+// s.disk is what its files hold: { sig, at, place }, where sig is the name and the pixels
+// as they were when the files were opened or last written, at is when Myrling wrote them
+// (0 if it only opened them) and place is the folder. Comparing with that, rather than
+// raising a flag at every change, means an undo back to the saved picture is saved again.
+var STEP_HASH = new WeakMap();   // a step's copies never change, so each is hashed once
+function fileSig(s) {
+  var h = s.hist[s.hi], size = { w: s.w, h: s.h };
+  // a step that is still loose (a paste floating, a nudge held down) only happens to the
+  // sprite on screen; every other one is exactly its last step
+  var live = s === spr() && (!isHeavy(s) || !!lift);
+  return s.key + ' ' + s.w + 'x' + s.h + ' ' + s.frames.map(function (f, i) {
+    var kept = h && h.frames[i];
+    if (!kept || kept.length !== f.length || (live && !samePixels(f, kept))) return frameHash(size, f.byteOffset & 3 ? f.slice() : f);
+    if (!STEP_HASH.has(kept)) STEP_HASH.set(kept, frameHash(size, kept));
+    return STEP_HASH.get(kept);
+  }).join(' ');
+}
+function markDisk(s, at, place) { s.disk = { sig: fileSig(s), at: at || 0, place: place || '' }; }
+// 'no': its files do not have this. 'yes': saved since it was opened. 'same': just as opened
+function saveState(s) {
+  if (!s.disk || s.disk.sig !== fileSig(s)) return 'no';
+  return s.disk.at ? 'yes' : 'same';
+}
+// after a write: only if nothing was drawn while it ran, since then nobody can say which
+// of the two the files hold
+function wroteDisk(s, sig, place) {
+  if (fileSig(s) === sig) markDisk(s, Date.now(), place); else s.disk = null;
+}
+var SAVE_WORDS = { no: 'Not saved', yes: 'Saved', same: 'No changes' };
+function drawSaved() {
+  var s = spr(), pill = $('savePill'), n = 0;
+  S.sprites.forEach(function (x) { if (saveState(x) === 'no') n++; });
+  $('unsavedN').textContent = n + ' not saved';
+  $('unsavedN').style.display = n ? '' : 'none';
+  $('unsavedN').title = 'Go to the next sprite that is not saved';
+  pill.style.display = s ? '' : 'none';
+  if (!s) return;
+  var st = saveState(s);
+  pill.textContent = SAVE_WORDS[st];
+  pill.className = 'pill' + (st === 'yes' ? ' ok' : (st === 'same' ? ' same' : ''));
+  pill.title = st === 'no' ? 'What you see is not in a file yet. Myrling keeps a copy here, but the game reads the files.'
+    : (st === 'yes' ? 'Saved ' + when(s.disk.at) + (s.disk.place ? ' to ' + s.disk.place : '') : 'Just as it was when you opened it');
+}
+function nextUnsaved() {
+  for (var k = 1; k <= S.sprites.length; k++) {
+    var i = (Math.max(0, S.si) + k) % S.sprites.length;
+    if (saveState(S.sprites[i]) === 'no') { if (i !== S.si) selectSprite(i); return; }
+  }
 }
 // 200 steps back, but never more than about 40 MB of them: a 128 px sprite with eight
 // frames would otherwise hold half a gigabyte of undo. Two copies is the floor so the
@@ -3192,6 +3254,7 @@ function moveSprite(from, to) {
   say('Moved ' + s.key + ' to spot ' + (to + 1) + ' in the list', 'good');
 }
 function drawStrip() {
+  drawSaved();
   var list = $('stripList'), fk = focusMark(list);
   list.innerHTML = '';
   S.sprites.forEach(function (s, i) {
@@ -3211,6 +3274,14 @@ function drawStrip() {
       flag.className = 'flag';
       flag.title = 'The packer will refuse this one';
       d.appendChild(flag);
+    }
+    var st = saveState(s);
+    if (st !== 'same') {
+      var sv = document.createElement('i');
+      sv.className = 'sv ' + st;
+      sv.title = SAVE_WORDS[st];
+      sv.setAttribute('role', 'img'); sv.setAttribute('aria-label', SAVE_WORDS[st]);
+      d.appendChild(sv);
     }
     var x = document.createElement('span');
     x.className = 'x' + (closeArmed === s ? ' armed' : '');
@@ -4998,6 +5069,7 @@ function saveStore() {
         tilePitch: s.tilePitch || 0, sheet: sheetOf(s) || null,
         cellPitch: s.cellPitch || 0, cur: s.cur || 0,
         tid: s.tid || '', opened: !!s.opened,
+        disk: saveState(s) === 'no' ? null : { at: s.disk.at, place: s.disk.place },
         files: s.keepNames ? s.frames.map(function (f) { return f.file || ''; }) : null, fileKey: s.keepNames ? s.fileKey : '',
         sheetCur: s.sheetCur ? { cx: s.sheetCur.cx, cy: s.sheetCur.cy } : null,
         board: s.board && s.board.cols ? { cols: s.board.cols, rows: s.board.rows, cells: (s.board.cells || []).map(function (c) { return c ? { cx: c.cx, cy: c.cy } : null; }) } : null,
@@ -5115,6 +5187,7 @@ function loadStore() {
           s.board = { cols: rec.board.cols, rows: rec.board.rows, cells: (Array.isArray(rec.board.cells) ? rec.board.cells : []).map(function (c) { return c && c.cx >= 0 ? { cx: c.cx, cy: c.cy } : null; }) };
         }
         freshHistory(s);
+        if (rec.disk && frames.length === rec.frames.length) markDisk(s, rec.disk.at > 0 ? +rec.disk.at : 0, typeof rec.disk.place === 'string' ? rec.disk.place : '');
         if (idx - 1 === wantSi) madeSi = made.length;   // the one you were on, wherever it lands
         made.push(s);
       }
@@ -6220,10 +6293,29 @@ function dsCount(img) {
   }
   return n;
 }
+// how much of the picture is the plain colour of the block it falls in, looking at the middle
+// of each: near 1 for small art drawn big, well under it for art with detail of its own that
+// merely repeats at some spacing
+function dsFlat(a, g, d) {
+  var ok = 0, all = 0;
+  for (var j = 0; j + 1 < g.ys.length; j++) for (var i = 0; i + 1 < g.xs.length; i++) {
+    var p = dsAt(d, i, j);
+    if (d.px[p + 3] < 128) continue;
+    var mx = (g.xs[i + 1] - g.xs[i]) * 0.2, my = (g.ys[j + 1] - g.ys[j]) * 0.2;
+    for (var y = Math.max(0, Math.ceil(g.ys[j] + my)); y < Math.min(a.h, g.ys[j + 1] - my); y++) {
+      for (var x = Math.max(0, Math.ceil(g.xs[i] + mx)); x < Math.min(a.w, g.xs[i + 1] - mx); x++) { all++; if (dsDiff(a.px, dsAt(a, x, y), d.px, p) < 40) ok++; }
+    }
+  }
+  return all ? ok / all : 0;
+}
+// small pixel art blown up into a big picture, sure enough to offer to shrink it unasked
+function looksEnlarged(read) {
+  return Math.max(read.w, read.h) >= 128 && read.block >= 3 && read.flat >= 0.9 && Math.min(read.drawing.w, read.drawing.h) >= 8;
+}
 // the slow half, done once a picture: the backdrop off and the drawing read out of its blocks
 function deslopRead(img) {
   var a = dsBackdrop(img), g = dsGrid(a), d = g ? dsSample(a, g) : a;
-  return { w: img.w, h: img.h, backdrop: a.how, block: g ? g.s : 0, drawing: d, colours: dsCount(d) };
+  return { w: img.w, h: img.h, backdrop: a.how, block: g ? g.s : 0, flat: g ? dsFlat(a, g, d) : 0, drawing: d, colours: dsCount(d) };
 }
 // the quick half, again whenever the size or the colour limit changes: the shades merged, the
 // drawing cut to what it covers, and the ways of fitting it into a `size` square, best first,
@@ -6576,18 +6668,34 @@ function openFiles(files, how) {
   if (files.length > 40 || Array.prototype.some.call(files, function (f) { return /\.zip$/i.test(f.name); })) say('Reading…');
   readAll(files).then(function (got) {
     if (!got.good.length) { say(got.bad.length ? 'Could not read ' + someOf(got.bad) : 'No PNG files in that drop', 'bad'); return; }
-    var plans = importPlans(got.good), opts = [];
-    ['folder', 'names', 'each'].forEach(function (k) {
-      if (!opts.some(function (o) { return samePlan(plans[o], plans[k]); })) opts.push(k);
-    });
-    // numbered runs with company, in the packer's way or as plain frame_000s, have nothing
-    // to ask, so long as no folder says different
-    var clear = (plans.loose || samePlan(plans.folder, plans.names)) &&
-      plans.names.every(function (g) { return g.items.length > 1 && (g.strict || g.plain); });
-    if (how) openGroups(plans[how], got);
-    else if (opts.length === 1 || clear) openGroups(plans.names, got);
-    else askImport(plans, opts, got);
+    // pixel art drawn big is offered the clean up, when that is all there is. Among other
+    // pictures it opens like the rest, and the status line says where the clean up is
+    var big = how ? [] : enlargedOf(got.good);
+    if (big.length && big.length === got.good.length) {
+      showAi(big, got.bad.length ? ['Could not read ' + someOf(got.bad)] : [], function () { openRead(got, how); });
+      return;
+    }
+    got.enlarged = big.length;
+    openRead(got, how);
   }).catch(function (err) { say('Could not open those: ' + (err && err.message || 'something went wrong'), 'bad'); });
+}
+function enlargedOf(good) {
+  var big = good.filter(function (d) { return Math.max(d.w, d.h) >= 128; });
+  if (big.length > AI_MOST) return [];   // reading them all would hold the page up
+  return big.map(function (d) { return { name: d.name, read: deslopRead(d), pick: 0 }; }).filter(function (it) { return looksEnlarged(it.read); });
+}
+function openRead(got, how) {
+  var plans = importPlans(got.good), opts = [];
+  ['folder', 'names', 'each'].forEach(function (k) {
+    if (!opts.some(function (o) { return samePlan(plans[o], plans[k]); })) opts.push(k);
+  });
+  // numbered runs with company, in the packer's way or as plain frame_000s, have nothing
+  // to ask, so long as no folder says different
+  var clear = (plans.loose || samePlan(plans.folder, plans.names)) &&
+    plans.names.every(function (g) { return g.items.length > 1 && (g.strict || g.plain); });
+  if (how) openGroups(plans[how], got);
+  else if (opts.length === 1 || clear) openGroups(plans.names, got);
+  else askImport(plans, opts, got);
 }
 var IMPORT = null;   // what is waiting on the dialog
 function importOpen() { return $('importModal').className === 'show'; }
@@ -6651,7 +6759,7 @@ $('importModal').onclick = function (e) { if (e.target === this) cancelImport();
 $('importModal').onkeydown = function (e) { if (e.key === 'Enter' && e.target.type === 'radio') { e.preventDefault(); $('bImportGo').click(); } };
 // ---------- Clean up AI art ----------
 // The dialog for deslopRead and deslopMake: each picture is read once, and its versions are
-// made again whenever the size or the colour limit changes. AI = { items, bad }, where each
+// made again whenever the size or the colour limit changes. AI = { items, bad, full }, where each
 // item is { name, read, made, pick }.
 var AI = null, aiTimer = null;
 function aiOpen() { return $('aiModal').className === 'show'; }
@@ -6678,13 +6786,20 @@ function openAi(files) {
     var good = got.filter(function (g) { return !g.bad; }), bad = got.filter(function (g) { return g.bad; }).map(function (g) { return g.bad; });
     if (over) bad.push(over + ' more were left out: ' + AI_MOST + ' at a time');
     if (!good.length) { say(bad.join('. '), 'bad'); return; }
-    AI = { items: good, bad: bad };
-    $('aiHow').style.display = good.length > 1 ? '' : 'none';
-    drawAi();
-    $('aiModal').className = 'show';
-    $('bAiGo').focus();
-    say(bad.length ? bad.join('. ') : '', bad.length ? 'bad' : '');
+    showAi(good, bad, null);
   });
+}
+// `full` opens the same pictures as they are, for when the clean up was offered, not asked for
+function showAi(items, bad, full) {
+  AI = { items: items, bad: bad, full: full };
+  $('aiHow').style.display = items.length > 1 ? '' : 'none';
+  $('aiWhy').style.display = $('bAiFull').style.display = full ? '' : 'none';
+  $('aiWhy').textContent = (items.length > 1 ? 'These look like small pixel art drawn big.' : 'This looks like small pixel art drawn big.') +
+    ' Open the small version, or open ' + (items.length > 1 ? 'them' : 'it') + ' at full size.';
+  drawAi();
+  $('aiModal').className = 'show';
+  $('bAiGo').focus();
+  say(bad.length ? bad.join('. ') : '', bad.length ? 'bad' : '');
 }
 function drawAi() {
   if (!AI) return;
@@ -6767,6 +6882,7 @@ $('bAiGo').onclick = function () {
     (spr().frames.length > 1 ? ' with ' + spr().frames.length + ' frames' : '') +
     (spr().dest ? '. Save puts it in ' + spr().dest.label : ''), 'good');
 };
+$('bAiFull').onclick = function () { var f = AI && AI.full; closeAi(); if (f) f(); };
 $('bAiClose').onclick = cancelAi;
 $('aiModal').onclick = function (e) { if (e.target === this) cancelAi(); };
 function openGroups(groups, got) {
@@ -6794,6 +6910,7 @@ function openGroups(groups, got) {
     if (s.handles.length) rememberPlace(s.handles[0], null, s.handles[0].dir || '');
     var rd = autoRule(s);   // a terrain PNG, or one that reads as a grid, arrives ruled
     if (rd) ruled.push(rd);
+    markDisk(s, 0, s.handles.length ? s.handles[0].dir : '');
     S.sprites.push(s);
   });
   var made = S.sprites.length - at;
@@ -6813,6 +6930,7 @@ function openGroups(groups, got) {
   if (clash) msg += '. Some of them hold files of the same names, so save those into different folders';
   if (got.bad.length) msg += '. Could not read ' + someOf(got.bad);
   if (got.skipped) msg += '. ' + got.skipped + ' file(s) were not PNGs';
+  if (got.enlarged) msg += '. ' + got.enlarged + (got.enlarged === 1 ? ' looks' : ' look') + ' like small pixel art drawn big: Clean up AI art in the + menu shrinks ' + (got.enlarged === 1 ? 'it' : 'them');
   say(msg, got.bad.length || again.length ? 'bad' : 'good');
   checkAlpha();
   scheduleSave();
@@ -6970,8 +7088,11 @@ function exportAll(oneOnly, force) {
   var idx = oneOnly ? [s.cur] : s.frames.map(function (_, i) { return i; });
   var soft = hardOn() ? countSoft(s) : 0;
   var chain = Promise.resolve();
+  // a download is a save only where Save has nowhere of its own to write
+  var counts = idx.length === s.frames.length && !(FS_OK && (s.dest || canSaveOver(s))), sig = fileSig(s);
   idx.forEach(function (i) { chain = chain.then(function () { return saveFrame(s, i, names[i]); }); });
   chain.then(function () {
+    if (counts) wroteDisk(s, sig, 'your Downloads folder');
     say('Downloaded ' + idx.map(function (i) { return names[i]; }).join(', ') +
       ' to your Downloads folder. Move ' + (idx.length > 1 ? 'them' : 'it') + ' into art-live/' + s.family + '/ and run npm run pack-art' +
       (soft ? '. ' + soft + ' part see-through pixels were snapped on the way out' : ''), 'good');
@@ -7046,7 +7167,7 @@ function saveOver(force) {
     var dsoft = hardOn() ? countSoft(s) : 0;
     askWrite(s.dest.handle).then(function (ok) {
       if (!ok) { say('The browser was not allowed to write in ' + s.dest.label + '. Nothing was touched.', 'bad'); return; }
-      var dchain = Promise.resolve();
+      var dchain = Promise.resolve(), dsig = fileSig(s), dplace = s.dest.label;
       names.forEach(function (n, i) {
         dchain = dchain.then(function () {
           return s.dest.handle.getFileHandle(n, { create: true }).then(function (h) { return writeFrame(s, i, h); });
@@ -7054,6 +7175,7 @@ function saveOver(force) {
       });
       dchain.then(function () {
         s.bytes = [];
+        wroteDisk(s, dsig, dplace);
         // a rename or a deleted frame leaves last save's files behind; say so, as Save over does
         var left = (s.destWrote || []).filter(function (n) { return names.indexOf(n) < 0; });
         s.destWrote = names.slice();
@@ -7063,6 +7185,7 @@ function saveOver(force) {
           '. Run npm run pack-art', 'good');
         scheduleSave(); redraw();
       }, function () {
+        s.disk = null; scheduleSave(); redraw();   // some of the files may be new and some old
         say('Could not write into ' + s.dest.label + '. The folder may have moved. Export still works.', 'bad');
       });
     }, function () {
@@ -7082,7 +7205,7 @@ function saveOver(force) {
   if (!inPlace.length) { exportAll(false, force); return false; }
 
   var soft = hardOn() ? countSoft(s) : 0;
-  var wrote = [], blocked = [], failed = [];
+  var wrote = [], blocked = [], failed = [], sig = fileSig(s);
   var chain = Promise.resolve();
   inPlace.forEach(function (p) {
     chain = chain.then(function () {
@@ -7099,6 +7222,8 @@ function saveOver(force) {
     chain = chain.then(function () { return saveFrame(s, p.i, p.name).catch(function () { failed.push(p.name); }); });
   });
   chain.then(function () {
+    if (blocked.length || failed.length) { if (wrote.length) s.disk = null; }
+    else wroteDisk(s, sig, inPlace[0].h.dir || '');
     if (wrote.length) s.bytes = [];   // what is on disk now is exactly what this editor writes
     var list = function (a) { return a.join(', '); };
     var bits = [];
@@ -7490,6 +7615,7 @@ $('pbPath').onclick = function () {
     return askWrite(dh).then(function (ok) {
       if (!ok) { say('The browser was not allowed to write in that folder. Nothing changed.', 'bad'); return; }
       s.dest = { handle: dh, label: dh.dir || dh.name };
+      if (s.disk && s.disk.place !== s.dest.label) s.disk = null;   // it is not in this folder yet
       s.destWrote = null;   // nothing of this sprite is in the new folder yet
       rememberPlace(dh, dh, s.dest.label);
       drawPathBar(); redraw();
@@ -7500,6 +7626,7 @@ $('pbPath').onclick = function () {
   });
 };
 // the rest of the redesign's wiring: the add menu, the tabs, references, rules, corners
+$('unsavedN').onclick = nextUnsaved;
 $('bAdd').onclick = function (e) { e.stopPropagation(); $('addMenu').className = $('addMenu').className === 'show' ? '' : 'show'; };
 $('addMenu').onclick = function (e) { e.stopPropagation(); };
 function closeAddMenu() { $('addMenu').className = ''; }
@@ -8283,7 +8410,7 @@ function showKeys() { openSettings(); }
 window.EDITOR = {
   S: S, spr: spr, redraw: redraw, frameCanvas: frameCanvas, colourList: colourList,
   countSoft: countSoft, openFiles: openFiles, makeSprite: makeSprite, selectSprite: selectSprite,
-  openAi: openAi, deslopRead: deslopRead, deslopMake: deslopMake,
+  saveState: saveState, openAi: openAi, deslopRead: deslopRead, deslopMake: deslopMake,
   undo: undo, redo: redo, commit: commit, blank: blank, checkSprite: checkSprite,
   cleanName: cleanName, saveStore: saveStore, loadStore: loadStore, flipFrame: flipFrame,
   nudge: nudge, exportNames: exportNames, STORE_KEY: STORE_KEY,

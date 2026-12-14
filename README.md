@@ -42,7 +42,9 @@ the block size the picture was drawn in and reads one colour per block, takes of
 backdrop or border, merges shades that are nearly the same, and, if the drawing is still
 bigger than the size you ask for (16 by default), shrinks it without blending, keeping eyes
 and outlines one pixel wide. It shows a few ways of shrinking, closest first, for you to
-pick. Clean art that is already small comes through untouched.
+pick. Clean art that is already small comes through untouched. Drop or open pictures that
+are all plainly small pixel art drawn big, and the same dialog offers itself, with **Open at
+full size** beside it.
 
 ## Made for one game, useful for yours
 
@@ -226,6 +228,13 @@ every picker starts there and a brand new sprite saves there too, so you set the
 once rather than every time. The Mac app keeps that place between launches. A browser
 cannot hold onto a folder across visits, so after a reload the path bar's tooltip says which
 folder it was and asks you to open it again rather than pretending it is still set.
+
+**What is saved shows as you work.** Beside the name, the top bar says **Not saved**,
+**Saved**, or **No changes** for a sprite just as you opened it. In the Sprites list an
+amber dot is not saved and a green tick is saved since you opened it, and the count at the
+top of the list goes to the next one that is not. It compares the picture with what was
+last written, so undoing back to that reads as saved again, and a new name or another folder
+reads as not saved. Export only counts where Save has nowhere to write.
 
 Plain words about how it behaves:
 
