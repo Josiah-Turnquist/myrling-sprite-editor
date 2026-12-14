@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.14.1">
+<meta name="myrling-version" content="2026.12.14.2">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -669,6 +669,14 @@ if (location.hash === '#forget') {
           <div id="fpsLabel" class="hint" style="margin-top:4px; color:var(--text)">6 frames a second</div>
           <div class="hint" style="margin-top:4px">Eldermyr walks its creatures at 6. Space plays and stops.</div>
         </div>
+      </div>
+      <div class="sec" id="rimRow" style="display:flex; align-items:center; gap:10px; min-height:24px">
+        <label class="hint" style="font-size:11px; display:flex; align-items:center; gap:6px; cursor:pointer" title="Show an outline around your sprite in this preview. It is not added to the art."><input type="checkbox" id="rimOn" style="margin:0"> Outline</label>
+        <span class="lookset" id="rimSet" style="flex:1; display:none">
+          <input type="color" id="rimInk" title="Outline colour" aria-label="Outline colour">
+          <input type="range" id="rimPx" min="1" max="8" step="1" title="How thick the outline is, in screen pixels" aria-label="Outline thickness">
+          <span class="mono" id="rimPxN"></span>
+        </span>
       </div>
       <div class="sec" style="display:flex; align-items:center; gap:8px">
         <span class="hint" style="font-size:11px">Ground</span>
@@ -4127,6 +4135,46 @@ function paintShadow(cx, base, w) {
   pctx.fillStyle = 'rgba(0,0,0,0.34)';
   pctx.beginPath(); pctx.ellipse(cx, base + u, Math.max(1, w / 2 - 2 * u), 3.4 * u, 0, 0, 6.2832); pctx.fill();
 }
+// An outline around your sprite, in the preview only. Grown the way the game grows its
+// rims: the sprite's silhouette laid down at every offset in a square, so corners are
+// filled, at a thickness in screen pixels whatever the window's scale. #101018 is its ink
+function rimLook() {
+  var k = UI.rim && typeof UI.rim === 'object' ? UI.rim : {};
+  return { on: k.on === true, c: isHex(k.c) ? k.c : '#101018', px: k.px >= 1 && k.px <= 8 ? Math.round(k.px) : 1 };
+}
+function keepRim(part, v) { var k = rimLook(); k[part] = v; UI.rim = k; saveUI(); drawRim(); drawPreview(); }
+function drawRim() {
+  var k = rimLook();
+  $('rimOn').checked = k.on;
+  $('rimSet').style.display = k.on ? '' : 'none';
+  $('rimInk').value = k.c; $('rimPx').value = k.px;
+  $('rimPxN').textContent = k.px + ' px';
+}
+var rimCv = [];
+function paintRim(img, x, y, w, h, k) {
+  var dpr = PV_DPR, e = Math.round(k.px * dpr), i, c;
+  // whole device pixels, so the silhouette lands exactly where the sprite will
+  var ox = Math.floor(x * dpr) - e, oy = Math.floor(y * dpr) - e;
+  var cw = Math.ceil(w * dpr) + 2 * e + 1, ch = Math.ceil(h * dpr) + 2 * e + 1;
+  for (i = 0; i < 3; i++) {
+    c = rimCv[i] || (rimCv[i] = document.createElement('canvas'));
+    c.width = cw; c.height = ch;   // setting it clears it
+  }
+  var a = rimCv[0].getContext('2d'), b = rimCv[1].getContext('2d'), d = rimCv[2].getContext('2d');
+  a.imageSmoothingEnabled = false;
+  a.setTransform(dpr, 0, 0, dpr, -ox, -oy);
+  a.drawImage(img, x, y, w, h);
+  a.setTransform(1, 0, 0, 1, 0, 0);
+  a.globalCompositeOperation = 'source-in';
+  a.fillStyle = k.c; a.fillRect(0, 0, cw, ch);
+  // across, then down: the same square as every offset in it, for far fewer copies
+  for (i = -e; i <= e; i++) b.drawImage(rimCv[0], i, 0);
+  for (i = -e; i <= e; i++) d.drawImage(rimCv[1], 0, i);
+  pctx.save();
+  pctx.setTransform(1, 0, 0, 1, 0, 0);
+  pctx.drawImage(rimCv[2], ox, oy);
+  pctx.restore();
+}
 // ---------- the preview, tiled ----------
 // The game lays ground at a pitch of 32 units and stretches every tile's picture over 33,
 // so the last unit laps onto the next tile. Only art drawn a pixel a unit, 33 wide (or
@@ -4497,6 +4545,8 @@ function drawPreviewMode() {
   $('tileRow').style.display = m === 'tile' ? 'flex' : 'none';
   $('boardRow').style.display = m === 'board' ? 'flex' : 'none';
   $('bPlay2').style.display = m === 'cast' ? '' : 'none';
+  // only your own sprite is outlined, and terrain does not stand on the strip
+  $('rimRow').style.display = m === 'cast' && !(s && (g || s.family === 'terrain')) ? 'flex' : 'none';
   $('bTileOffset').className = UI.tileOffset ? 'on' : '';
   // the sheet-only switches keep out of the way of a plain sprite
   $('bRowVariants').style.display = g ? '' : 'none';
@@ -4524,14 +4574,16 @@ function drawPreview() {
   // picture too big for the strip is shrunk to fit it, and the note says so
   // terrain is under the creatures, not one of them: it shows in the ground it is laid in
   var stands = !s || !(sheetOf(s) || s.family === 'terrain');
-  var mineFit = s && stands ? Math.min(1, (W - 12) / (s.w * scale), 280 / (s.h * scale)) : 1;
+  var rim = rimLook(), edge = rim.on && stands ? rim.px : 0;
+  var side = 2 * Math.max(6, edge), under = Math.max(0, edge - 6);   // room for a thick outline at the sides and over the names
+  var mineFit = s && stands ? Math.min(1, (W - side) / (s.w * scale), 280 / (s.h * scale)) : 1;
   var tallest = Math.max(s && stands ? s.h * scale * mineFit : 16 * scale, REF_LIST.reduce(function (a, r) {
     var i = refImg[r.id];
     return Math.max(a, (i && i.naturalHeight || 16) * scale * refSize(r));
   }, 0));
   var mode = previewMode();
   // the board sets its own height, so a whole little map fits rather than being cropped
-  var H = mode === 'board' && s ? Math.round(boardHeight(s)) : Math.round(Math.max(120, Math.min(320, tallest + 40)));
+  var H = mode === 'board' && s ? Math.round(boardHeight(s)) : Math.round(Math.max(120, Math.min(320, tallest + 40))) + under;
   var dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
   PV_DPR = dpr;
   pv.style.height = H + 'px';
@@ -4556,7 +4608,7 @@ function drawPreview() {
     return;
   }
 
-  var base = H - 20;   // the line every creature's feet stand on
+  var base = H - 20 - under;   // the line every creature's feet stand on
 
   // who is on the strip: your references, with yours in the middle
   var cast = REF_LIST.map(function (r) { var i = refImg[r.id]; return { ref: r, w: Math.round((i && i.naturalWidth || 16) * scale * refSize(r)) }; });
@@ -4564,7 +4616,7 @@ function drawPreview() {
   var gap = 8;
   var width = function (list) { return list.reduce(function (a, c) { return a + c.w; }, 0) + gap * (list.length - 1); };
   // when there is not room for everyone, the references leave from the ends, never yours
-  while (cast.length > 1 && width(cast) > W - 12) {   // with terrain open there is no yours, and they leave from the right
+  while (cast.length > 1 && width(cast) > W - side) {   // with terrain open there is no yours, and they leave from the right
     var last = cast.length - 1;
     if (cast[last].ref) cast.splice(last, 1);
     else if (cast[0].ref) cast.splice(0, 1);
@@ -4588,6 +4640,7 @@ function drawPreview() {
     if (c.ref) CAST_GEO.push({ ref: c.ref, x: x, y: base - ch, w: c.w, h: H - base + ch });
     paintShadow(x + c.w / 2, base, c.w);
     if (img && (c.ref ? img.complete && img.naturalWidth : true)) {
+      if (!c.ref && edge) paintRim(img, x, base - ch, c.w, ch, rim);
       pctx.drawImage(img, x, base - ch, c.w, ch);
     } else if (!c.ref) {
       pctx.strokeStyle = light ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.28)';
@@ -7577,6 +7630,10 @@ $('bAddRef').onclick = function () { addRefSprite($('refDraft').value); $('refDr
 $('refDraft').onkeydown = function (e) { if (e.key === 'Enter') { addRefSprite(this.value); this.value = ''; } };
 $('bRefPng').onclick = function () { pickArt(function (all) { all.forEach(function (d) { addRefPng(d.label, d.uri); }); }); };
 $('bGround').onclick = function (e) { groundMenu(e, S.ground); };
+$('rimOn').onchange = function () { keepRim('on', this.checked); };
+$('rimInk').oninput = function () { keepRim('c', this.value); };
+$('rimPx').oninput = function () { keepRim('px', +this.value); };
+drawRim();
 $('bPaintGround').onclick = function () { editGround(!groundEditing); };
 $('bGroundFill').onclick = function () { mapStep(); MAP.at = {}; MAP.fill = mapTileNo(groundBrush); saveMap(); drawPreview(); };
 $('bGroundClear').onclick = function () { mapStep(); MAP.at = {}; MAP.fill = -1; saveMap(); drawPreview(); };
