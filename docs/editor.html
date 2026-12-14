@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.14.4">
+<meta name="myrling-version" content="2026.12.14.5">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -3185,12 +3185,13 @@ function redraw() {
   // this particular sprite cannot do it, so the button teaches rather than hides
   if (FS_OK) {
     var toDest = !!(s && s.dest);
-    var can = toDest || canSaveOver(s);
+    var can = toDest || canSaveOver(s) || asksWhere(s);
     $('bSave').style.display = '';
     $('bSave').disabled = !can;
-    if (!saveArmed) $('bSave').textContent = toDest ? 'Save' : 'Save over';
+    if (!saveArmed) $('bSave').textContent = saveWord(s);
     $('bSave').title = toDest
       ? 'Write every frame into ' + s.dest.label + '. Click the path beside the name to pick another folder.'
+      : asksWhere(s) ? 'This sprite has no folder yet. Pick one and it is saved there.'
       : (can
         ? 'Write every frame back over the files it was opened from. No moving files about after.'
         : (s && s.handles && s.handles.length
@@ -4119,7 +4120,9 @@ function drawPathBar() {
   }
   PB_REAL = here;
   var folder = here ? here.replace(/\/$/, '') + '/' : 'art-live/' + fam + '/';
-  $('pbPath').textContent = '\u2192 ' + folder + (names.length ? names.join(', ') : '');
+  // a guess at the folder is no use where Save can ask for the real one
+  $('pbPath').textContent = !here && asksWhere(s) ? '\u2192 no folder yet, Save will ask'
+    : '\u2192 ' + folder + (names.length ? names.join(', ') : '');
   var tip = here
     ? 'Saving writes here, then run npm run pack-art. Click to pick a different folder.'
     : (UI.placeLabel
@@ -7690,16 +7693,23 @@ function disarmSave() {
   saveArmed = false;
   if (saveArmTimer) { clearTimeout(saveArmTimer); saveArmTimer = null; }
   var b = $('bSave'), s = spr();
-  b.textContent = s && s.dest ? 'Save' : 'Save over'; b.className = '';
+  b.textContent = saveWord(s); b.className = '';
 }
+// nowhere to write yet, and a folder can be picked: Save asks for one and goes on
+function asksWhere(s) { return !!(s && window.showDirectoryPicker && !s.dest && !canSaveOver(s)); }
+function saveWord(s) { return s && s.dest ? 'Save' : (asksWhere(s) ? 'Save\u2026' : 'Save over'); }
 $('bSave').onclick = function () {
-  var forced = saveArmed;
+  var forced = saveArmed, s = spr();
   disarmSave();
-  if (saveOver(forced)) {
+  var go = function () {
+    if (!saveOver(forced)) return;
     saveArmed = true;
-    this.textContent = 'Save anyway?'; this.className = 'danger';
+    $('bSave').textContent = 'Save anyway?'; $('bSave').className = 'danger';
     saveArmTimer = setTimeout(disarmSave, 4000);
-  }
+  };
+  if (!asksWhere(s)) { go(); return; }
+  // the panel does not hold the window, so another sprite may be on screen by the answer
+  pickPlace(s).then(function (ok) { if (ok && spr() === s) go(); });
 };
 $('key').oninput = function () { drawPathBar(); };
 $('key').onchange = function () {
@@ -7719,22 +7729,39 @@ $('family').onchange = function () {
   var s = spr(); if (s) { s.family = f; touched(s); scheduleSave(); }
   redraw();
 };
-$('pbPath').onclick = function () {
-  var s = spr(); if (!s) { say('Nothing open', 'bad'); return; }
-  if (!window.showDirectoryPicker) { say('This browser cannot pick a folder. Chrome, Edge or the Mac app can.', 'bad'); return; }
-  callPicker(window.showDirectoryPicker, {}).then(function (dh) {
+// picks the folder a sprite saves into, and says whether one was picked
+function pickPlace(s) {
+  return callPicker(window.showDirectoryPicker, {}).then(function (dh) {
     return askWrite(dh).then(function (ok) {
-      if (!ok) { say('The browser was not allowed to write in that folder. Nothing changed.', 'bad'); return; }
-      s.dest = { handle: dh, label: dh.dir || dh.name };
-      if (s.disk && s.disk.place !== s.dest.label) s.disk = null;   // it is not in this folder yet
-      s.destWrote = null;   // nothing of this sprite is in the new folder yet
-      rememberPlace(dh, dh, s.dest.label);
-      drawPathBar(); redraw();
-      say('Saving goes to ' + s.dest.label + ' now, and new sprites go there too.', 'good');
+      if (!ok) { say('The browser was not allowed to write in that folder. Nothing changed.', 'bad'); return false; }
+      var label = dh.dir || dh.name, fam = familyOf({ dir: dh.dir || '' });
+      // the others from this same folder that have lost their links: they came from files,
+      // and art-live/npcs is where every npcs sprite lives
+      var kin = fam ? S.sprites.filter(function (x) { return x !== s && x.opened && x.family === fam && !x.dest && !(x.handles || []).length; }) : [];
+      kin.concat(s).forEach(function (x) {
+        // one just as it was opened, from a place nobody wrote down, is taken to be from here
+        var home = x.disk && (x.disk.place === label || (!x.disk.place && x.opened && x.family === fam));
+        if (home) x.disk.place = label; else x.disk = null;
+        x.dest = { handle: dh, label: label };
+        x.destWrote = null;   // nothing of this sprite is in the new folder yet
+      });
+      rememberPlace(dh, dh, label);
+      scheduleSave(); redraw();
+      // where the folder can be read, look rather than suppose
+      if (dh.id || !document.documentElement.classList.contains('mac')) checkFiles(kin);
+      say('Saving goes to ' + label + ' now, and new sprites go there too.' +
+        (kin.length ? ' So do ' + kin.length + ' more ' + fam + (kin.length === 1 ? ' sprite' : ' sprites') + ' that had lost ' + (kin.length === 1 ? 'its' : 'their') + ' folder: ' + someOf(kin.map(function (x) { return x.key; })) + '.' : ''), 'good');
+      return true;
     });
   }).catch(function (err) {
     if (!err || err.name !== 'AbortError') say('The folder picker did not open. Nothing changed.', 'bad');
+    return false;
   });
+}
+$('pbPath').onclick = function () {
+  var s = spr(); if (!s) { say('Nothing open', 'bad'); return; }
+  if (!window.showDirectoryPicker) { say('This browser cannot pick a folder. Chrome, Edge or the Mac app can.', 'bad'); return; }
+  pickPlace(s);
 };
 // the rest of the redesign's wiring: the add menu, the tabs, references, rules, corners
 $('unsavedN').onclick = nextUnsaved;
