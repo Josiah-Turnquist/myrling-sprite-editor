@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.14.5">
+<meta name="myrling-version" content="2026.12.15.1">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -681,7 +681,9 @@ if (location.hash === '#forget') {
         </div>
       </div>
       <div class="sec" id="rimRow" style="display:flex; align-items:center; gap:10px; min-height:24px">
-        <label class="hint" style="font-size:11px; display:flex; align-items:center; gap:6px; cursor:pointer" title="Show an outline around your sprite in this preview. It is not added to the art."><input type="checkbox" id="rimOn" style="margin:0"> Outline</label>
+        <span class="hint" style="font-size:11px">Outline</span>
+        <label class="hint" id="rimMine" style="font-size:11px; display:flex; align-items:center; gap:4px; cursor:pointer" title="Show an outline around your sprite in this preview. It is not added to the art."><input type="checkbox" id="rimOn" style="margin:0"> Yours</label>
+        <label class="hint" id="rimRefs" style="font-size:11px; display:flex; align-items:center; gap:4px; cursor:pointer" title="Show the same outline around the other creatures on the strip"><input type="checkbox" id="rimOthers" style="margin:0"> Others</label>
         <span class="lookset" id="rimSet" style="flex:1; display:none">
           <input type="color" id="rimInk" title="Outline colour" aria-label="Outline colour">
           <input type="range" id="rimPx" min="1" max="8" step="1" title="How thick the outline is, in screen pixels" aria-label="Outline thickness">
@@ -4216,16 +4218,17 @@ function paintShadow(cx, base, w) {
 }
 // An outline around your sprite, in the preview only. Grown the way the game grows its
 // rims: the sprite's silhouette laid down at every offset in a square, so corners are
-// filled, at a thickness in screen pixels whatever the window's scale. #101018 is its ink
+// filled, at a thickness in screen pixels whatever the window's scale. #101018 is its ink.
+// The others on the strip can have the same one, switched on apart from yours
 function rimLook() {
   var k = UI.rim && typeof UI.rim === 'object' ? UI.rim : {};
-  return { on: k.on === true, c: isHex(k.c) ? k.c : '#101018', px: k.px >= 1 && k.px <= 8 ? Math.round(k.px) : 1 };
+  return { on: k.on === true, refs: k.refs === true, c: isHex(k.c) ? k.c : '#101018', px: k.px >= 1 && k.px <= 8 ? Math.round(k.px) : 1 };
 }
 function keepRim(part, v) { var k = rimLook(); k[part] = v; UI.rim = k; saveUI(); drawRim(); drawPreview(); }
 function drawRim() {
   var k = rimLook();
-  $('rimOn').checked = k.on;
-  $('rimSet').style.display = k.on ? '' : 'none';
+  $('rimOn').checked = k.on; $('rimOthers').checked = k.refs;
+  $('rimSet').style.display = k.on || k.refs ? '' : 'none';
   $('rimInk').value = k.c; $('rimPx').value = k.px;
   $('rimPxN').textContent = k.px + ' px';
 }
@@ -4624,8 +4627,11 @@ function drawPreviewMode() {
   $('tileRow').style.display = m === 'tile' ? 'flex' : 'none';
   $('boardRow').style.display = m === 'board' ? 'flex' : 'none';
   $('bPlay2').style.display = m === 'cast' ? '' : 'none';
-  // only your own sprite is outlined, and terrain does not stand on the strip
-  $('rimRow').style.display = m === 'cast' && !(s && (g || s.family === 'terrain')) ? 'flex' : 'none';
+  // terrain does not stand on the strip, so with it open only the others can be outlined
+  var mine = !(s && (g || s.family === 'terrain'));
+  $('rimRow').style.display = m === 'cast' && (mine || REF_LIST.length) ? 'flex' : 'none';
+  $('rimMine').style.display = mine ? 'flex' : 'none';
+  $('rimRefs').style.display = REF_LIST.length ? 'flex' : 'none';
   $('bTileOffset').className = UI.tileOffset ? 'on' : '';
   // the sheet-only switches keep out of the way of a plain sprite
   $('bRowVariants').style.display = g ? '' : 'none';
@@ -4653,7 +4659,7 @@ function drawPreview() {
   // picture too big for the strip is shrunk to fit it, and the note says so
   // terrain is under the creatures, not one of them: it shows in the ground it is laid in
   var stands = !s || !(sheetOf(s) || s.family === 'terrain');
-  var rim = rimLook(), edge = rim.on && stands ? rim.px : 0;
+  var rim = rimLook(), edge = (rim.on && stands) || (rim.refs && REF_LIST.length) ? rim.px : 0;
   var side = 2 * Math.max(6, edge), under = Math.max(0, edge - 6);   // room for a thick outline at the sides and over the names
   var mineFit = s && stands ? Math.min(1, (W - side) / (s.w * scale), 280 / (s.h * scale)) : 1;
   var tallest = Math.max(s && stands ? s.h * scale * mineFit : 16 * scale, REF_LIST.reduce(function (a, r) {
@@ -4719,7 +4725,7 @@ function drawPreview() {
     if (c.ref) CAST_GEO.push({ ref: c.ref, x: x, y: base - ch, w: c.w, h: H - base + ch });
     paintShadow(x + c.w / 2, base, c.w);
     if (img && (c.ref ? img.complete && img.naturalWidth : true)) {
-      if (!c.ref && edge) paintRim(img, x, base - ch, c.w, ch, rim);
+      if (c.ref ? rim.refs : rim.on) if (edge) paintRim(img, x, base - ch, c.w, ch, rim);
       pctx.drawImage(img, x, base - ch, c.w, ch);
     } else if (!c.ref) {
       pctx.strokeStyle = light ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.28)';
@@ -7896,6 +7902,7 @@ $('refDraft').onkeydown = function (e) { if (e.key === 'Enter') { addRefSprite(t
 $('bRefPng').onclick = function () { pickArt(function (all) { all.forEach(function (d) { addRefPng(d.label, d.uri); }); }); };
 $('bGround').onclick = function (e) { groundMenu(e, S.ground); };
 $('rimOn').onchange = function () { keepRim('on', this.checked); };
+$('rimOthers').onchange = function () { keepRim('refs', this.checked); };
 $('rimInk').oninput = function () { keepRim('c', this.value); };
 $('rimPx').oninput = function () { keepRim('px', +this.value); };
 drawRim();

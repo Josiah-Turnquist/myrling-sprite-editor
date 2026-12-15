@@ -459,9 +459,10 @@ hero, and a wild ogre.
 - **Click a creature** on the strip to put another in its place, from a PNG or any open
   sprite. **Edit references** adds and removes
   them and sets how big each stands. Your list is kept in the browser.
-- **Outline** draws one around your sprite, 1 to 8 screen pixels thick, in a colour you
-  pick. It starts as the game's own rim: 1 pixel of near black. It is only in the preview
-  and is never saved into the art.
+- **Outline** draws one around your sprite (**Yours**), 1 to 8 screen pixels thick, in a colour you
+  pick. It starts as the game's own rim: 1 pixel of near black. Tick **Others** to give
+  the creatures beside yours the same outline, to compare like with like. It is only in
+  the preview and is never saved into the art.
 - **Edit**, beside the ground swatches, paints the ground tile by tile. Pick from the
   game's terrain, any open terrain sprite or tilesheet, or PNGs you add (a sheet is cut into
   16 pixel tiles), then drag on the preview. Right drag erases, Fill covers it all. What
