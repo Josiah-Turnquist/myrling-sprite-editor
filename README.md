@@ -420,9 +420,11 @@ the Image menu — works on every frame at once, as one undo step:
 - **Canvas size…** grows, shrinks or scales the picture, three ways. *By edge* adds pixels
   to a side with a positive number and takes them away with a negative one. *To a size*
   takes a width and height, with an anchor for which part of the picture stays put (feet
-  on the ground, centred, out of the box). *Scale* takes a factor and applies it to the
-  picture and the canvas, the canvas only, or the picture only inside the same canvas —
-  nearest neighbour, so pixels stay crisp. The dialog says what the numbers add up to
+  on the ground, centred, out of the box). *Scale* makes it smaller or bigger, ¼× to 4× at
+  a press or any factor you type, and applies to the picture and the canvas, the canvas
+  only, or the picture only inside the same canvas. Pixels stay crisp and no new colours
+  are mixed. Going smaller keeps outlines and thin parts where it can, and art that was
+  enlarged comes back exactly. The dialog says what the numbers add up to
   before you press Apply.
 - **Crop to selection** cuts the canvas down to the box you dragged with the Select tool.
 - **Trim to the pixels** cuts it down to what is painted, so the bottom row is the feet.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.15.1">
+<meta name="myrling-version" content="2026.12.16.1">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -812,10 +812,11 @@ if (location.hash === '#forget') {
       </div>
 
       <label class="master"><input type="radio" name="szMode" value="scale">
-        <span><b>Scale.</b> Nearest neighbour, so pixels stay crisp; whole multiples like 16 &rarr; 32 are the clean ones.</span></label>
+        <span><b>Scale.</b> Make the picture smaller or bigger. Pixels stay crisp; halves and whole multiples come out cleanest.</span></label>
       <div class="row" id="szScaleRow" style="margin:2px 0 6px 22px; align-items:center">
+        <div class="seg" id="szQuick" style="flex-basis:100%; margin-bottom:6px"></div>
         <span class="hint">by</span>
-        <input id="szF" type="number" min="0.05" max="64" step="0.5" value="2" style="width:64px">
+        <input id="szF" type="number" min="0.25" max="64" step="0.25" value="2" style="width:64px">
         <span class="hint">&times;, on</span>
         <select id="szWhat">
           <option value="both">the picture and the canvas</option>
@@ -1935,6 +1936,19 @@ function resampleFrame(f, w, h, nw, nh) {
   }
   return out;
 }
+// A picture made smaller by picking every other pixel loses half its outline and any part a
+// pixel wide. So a shrink goes by vote, the way Clean up AI art does it, unless picking loses
+// nothing (art that was enlarged comes back exactly) or the vote cannot serve: it makes every
+// pixel solid or clear, and it is slow on a very big picture.
+function scaleFrame(f, w, h, nw, nh, slow) {
+  var out = resampleFrame(f, w, h, nw, nh), i;
+  if (slow || nw > w || nh > h || (nw === w && nh === h)) return out;
+  for (i = 3; i < f.length; i += 4) if (f[i] !== 0 && f[i] !== 255) return out;
+  var back = resampleFrame(out, nw, nh, w, h), same = true;
+  for (i = 0; same && i < f.length; i++) if (back[i] !== f[i]) same = false;
+  return same ? out : dsShrink({ w: w, h: h, px: f }, nw, nh).px;
+}
+function slowToShrink(s) { return s.w * s.h * s.frames.length > 1 << 20; }
 function clampSide(n) { return Math.max(1, Math.min(MAX_SIDE, Math.round(n))); }
 // A sheet's grid is ruled on the pixels, so whatever moves the pixels has to move the grid
 // with them, or a trim or a turn leaves every cell straddling two tiles. One axis at a
@@ -2001,16 +2015,17 @@ function resizeCanvas(nw, nh, ax, ay) {
 function scaleSprite(nw, nh) {
   var s = spr(); if (!s) return;
   nw = clampSide(nw); nh = clampSide(nh);
-  applyFrames(s, nw, nh, function (f, w, h) { return resampleFrame(f, w, h, nw, nh); }, { fx: nw / s.w, fy: nh / s.h });
-  say('Scaled to ' + nw + ' by ' + nh + ', nearest neighbour', 'good');
+  var was = s.w + ' by ' + s.h, slow = slowToShrink(s);
+  applyFrames(s, nw, nh, function (f, w, h) { return scaleFrame(f, w, h, nw, nh, slow); }, { fx: nw / s.w, fy: nh / s.h });
+  say('Scaled from ' + was + ' to ' + nw + ' by ' + nh, 'good');
 }
 // scale the picture but keep the canvas: the resampled picture is set back into a
 // canvas of the old size, anchored, so it is cropped or padded as needed
 function scaleImageOnly(factor, ax, ay) {
   var s = spr(); if (!s) return;
-  var iw = clampSide(s.w * factor), ih = clampSide(s.h * factor), W = s.w, H = s.h;
+  var iw = clampSide(s.w * factor), ih = clampSide(s.h * factor), W = s.w, H = s.h, slow = slowToShrink(s);
   var ox = Math.round((W - iw) * ax), oy = Math.round((H - ih) * ay);
-  applyFrames(s, W, H, function (f, w, h) { return padFrame(resampleFrame(f, w, h, iw, ih), iw, ih, W, H, ox, oy); },
+  applyFrames(s, W, H, function (f, w, h) { return padFrame(scaleFrame(f, w, h, iw, ih, slow), iw, ih, W, H, ox, oy); },
     { fx: iw / W, fy: ih / H, dx: ox, dy: oy });
   say('Picture scaled to ' + iw + ' by ' + ih + ' inside the same ' + W + ' by ' + H + ' canvas', 'good');
 }
@@ -2093,6 +2108,14 @@ function drawSzAnchor() {
   $('szAnchorNote').textContent = v + h;
   szPreview();
 }
+var SZ_QUICK = [['1/4 \u00d7', 0.25, 'A quarter of the size'], ['1/3 \u00d7', 0.3333, 'A third of the size'], ['1/2 \u00d7', 0.5, 'Half the size'],
+  ['2\u00d7', 2, 'Twice the size'], ['3\u00d7', 3, 'Three times the size'], ['4\u00d7', 4, 'Four times the size']];
+SZ_QUICK.forEach(function (q) {
+  var b = document.createElement('button');
+  b.type = 'button'; b.textContent = q[0]; b.title = q[2]; b.setAttribute('aria-label', q[2]);
+  b.onclick = function () { $('szF').value = q[1]; szPreview(); };
+  $('szQuick').appendChild(b);
+});
 // what the numbers add up to, said before Apply
 function szPreview() {
   var s = spr(); if (!s) return;
@@ -2111,6 +2134,10 @@ function szPreview() {
       : 'Picture becomes ' + iw + ' by ' + ih + ' inside the same ' + s.w + ' by ' + s.h + ' canvas' + (iw > s.w || ih > s.h ? ', so some of it is cropped away.' : '.');
   }
   $('szBecomes').textContent = txt;
+  SZ_QUICK.forEach(function (q, i) {
+    var on = num('szF') === q[1], b = $('szQuick').children[i];
+    b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   $('szEdge').style.display = m === 'edge' ? '' : 'none';
   $('szSizeRow').style.display = m === 'size' ? '' : 'none';
   $('szScaleRow').style.display = m === 'scale' ? '' : 'none';
