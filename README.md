@@ -368,6 +368,12 @@ The blue line down the middle is where the game centres the creature.
 | Pick | S | Take the colour under the pointer, then go back to the pencil. |
 | Select | V | Drag a box, then drag inside it to move those pixels. |
 
+**Mirror**, under the tools, copies what you draw across the middle: **↔** left and right,
+**↕** top and bottom, or **Both** for four copies. Every tool mirrors, fill included, and a
+stroke and its copy are one undo. A dashed line marks the middle. On a tilesheet each tile
+mirrors about its own middle. `M` turns it on and off, and it starts off each time you open
+Myrling.
+
 With a box in place, painting stays inside it. Arrow keys nudge the box. With no box, arrow
 keys move the whole picture. Delete clears what is in the box. Esc drops the box.
 
@@ -380,7 +386,7 @@ down when the box is dropped. Pasting into a smaller sprite trims to fit and say
 game flips them itself when they walk the other way, so this is for fixing one you drew
 facing the wrong way.
 
-Every tool key, and the onion skin and grid toggles, can be rebound in **Settings** — the
+Every tool key, and the onion skin, grid and mirror toggles, can be rebound in **Settings** — the
 button in the top bar, `Cmd + ,`, or the app menu on the Mac. Click a key, press the new
 one, and it is kept in your browser. If
 the new key already did another job, the two swap, so nothing is ever unreachable. One
