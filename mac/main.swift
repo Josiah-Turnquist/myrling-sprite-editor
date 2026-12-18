@@ -1083,6 +1083,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     pageItem(image, "Flip Left–Right", "EDITOR.image.flipH()")
     pageItem(image, "Flip Top–Bottom", "EDITOR.image.flipV()")
     pageItem(image, "Rotate 90° Clockwise", "EDITOR.image.rotate()")
+    pageItem(image, "Change Colours…", "EDITOR.image.colours()")
     image.addItem(.separator())
     pageItem(image, "Tilesheet Grid…", "EDITOR.image.sheet()")
     pageItem(image, "Split Sheet into Sprites…", "EDITOR.image.split()")

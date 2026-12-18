@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.16.1">
+<meta name="myrling-version" content="2026.12.17.1">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -242,20 +242,20 @@ if (location.hash === '#forget') {
   #imgMenu.show{display:flex}
   #imgMenu button{text-align:left; background:transparent; border-color:transparent}
   #imgMenu button:hover{background:var(--sel); color:var(--selText)}
-  #sizeModal,#sheetModal,#splitModal,#newSheetModal,#addSheetModal,#importModal,#aiModal{
+  #sizeModal,#sheetModal,#splitModal,#colModal,#newSheetModal,#addSheetModal,#importModal,#aiModal{
     position:fixed; inset:0; display:none; align-items:center; justify-content:center;
     background:rgba(12,14,18,.72); z-index:30;
   }
-  #sizeModal.show,#sheetModal.show,#splitModal.show,#newSheetModal.show,#addSheetModal.show,#importModal.show,#aiModal.show{display:flex}
-  #sizeModal .box,#sheetModal .box,#splitModal .box,#newSheetModal .box,#addSheetModal .box,#importModal .box,#aiModal .box{
+  #sizeModal.show,#sheetModal.show,#splitModal.show,#colModal.show,#newSheetModal.show,#addSheetModal.show,#importModal.show,#aiModal.show{display:flex}
+  #sizeModal .box,#sheetModal .box,#splitModal .box,#colModal .box,#newSheetModal .box,#addSheetModal .box,#importModal .box,#aiModal .box{
     width:min(440px,92vw); max-height:84vh; overflow:auto;
     background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
   }
-  #sizeModal .mhd,#sheetModal .mhd,#splitModal .mhd,#newSheetModal .mhd,#addSheetModal .mhd,#importModal .mhd,#aiModal .mhd{
+  #sizeModal .mhd,#sheetModal .mhd,#splitModal .mhd,#colModal .mhd,#newSheetModal .mhd,#addSheetModal .mhd,#importModal .mhd,#aiModal .mhd{
     display:flex; align-items:center; justify-content:space-between;
     padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
   }
-  #sizeModal .pad,#sheetModal .pad,#splitModal .pad,#newSheetModal .pad,#addSheetModal .pad,#importModal .pad,#aiModal .pad{padding:10px}
+  #sizeModal .pad,#sheetModal .pad,#splitModal .pad,#colModal .pad,#newSheetModal .pad,#addSheetModal .pad,#importModal .pad,#aiModal .pad{padding:10px}
   #aiModal .box{width:min(520px,94vw)}
   #aiModal .master{padding:4px 0}
   .airow{padding:8px 0; border-top:1px solid var(--line)}
@@ -265,7 +265,18 @@ if (location.hash === '#forget') {
   .aipicks button.on{border-color:var(--green); color:var(--text)}
   .aipicks canvas{width:96px; height:96px; image-rendering:pixelated; border-radius:4px;
     background:repeating-conic-gradient(#2a2e36 0 25%, #1d2026 0 50%) 0 0/12px 12px}
-  #sizeModal .master,#splitModal .master,#importModal .master{padding:6px 0}
+  #sizeModal .master,#splitModal .master,#importModal .master,#colModal .master{padding:6px 0}
+  /* off to the side and only lightly veiled, so the sprite stays in sight as it changes */
+  #colModal{background:rgba(12,14,18,.25); align-items:flex-end; justify-content:flex-start; padding:0 0 18px 18px}
+  #colModal .box{width:min(400px,92vw)}
+  #colModal select{background:var(--panel2); border:1px solid var(--line); color:inherit; border-radius:6px; padding:3px}
+  #coFrom{display:flex; flex-wrap:wrap; gap:4px; margin:4px 0 6px; max-height:96px; overflow:auto}
+  #coFrom b{width:16px; height:16px; border-radius:3px; cursor:pointer; box-shadow:0 0 0 1px #0d0f13; display:block}
+  #coFrom b.on{box-shadow:0 0 0 2px var(--hot)}
+  .cogrid{display:grid; grid-template-columns:70px 1fr 44px; gap:6px 8px; align-items:center; margin:2px 0 6px 22px}
+  .cogrid input[type=range]{width:100%}
+  .cogrid input[type=color]{width:34px; height:22px; padding:1px}
+  .coset{margin:2px 0 6px 22px}
   .szgrid{display:grid; grid-template-columns:auto 64px auto 64px; gap:6px 8px; align-items:center; margin:2px 0 8px 22px}
   .shgrid{display:grid; grid-template-columns:auto 70px auto 70px; gap:6px 8px; align-items:center; margin:2px 0 8px}
   #sheetModal .rule{height:1px; background:var(--line); margin:10px 0 2px}
@@ -522,6 +533,7 @@ if (location.hash === '#forget') {
     <button id="bForce" class="danger" style="display:none">Export anyway</button>
     <button id="bGen" title="Generate sprites with PixelLab. Every generation is kept.">Generate&hellip;</button>
     <button id="bExport" title="Download every frame as PNG files">Export</button>
+    <button id="bSaveAll" style="display:none" title="Save every sprite that is not saved, each where its own Save goes (Shift+Cmd+S)">Save all</button>
     <button id="bSave" class="primary" style="display:none"
             title="Write every frame back over the files it was opened from. No moving files about after.">Save over</button>
     <button id="bSettings" class="icon" title="Settings: the keys, yours to change. Cmd+, opens this too."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -582,7 +594,7 @@ if (location.hash === '#forget') {
         <button id="bUndo" class="quiet" title="Undo, Cmd+Z">&#8630;</button>
         <button id="bRedo" class="quiet" title="Redo, Shift+Z">&#8631;</button>
         <button id="bFlip" class="quiet" title="Mirror left to right. Creatures are drawn facing right.">&#8651;</button>
-        <button id="bImage" class="quiet" title="Resize, scale, crop, trim, flip, rotate" style="font-size:12px">Image &#9662;</button>
+        <button id="bImage" class="quiet" title="Resize, scale, crop, trim, flip, rotate, change colours" style="font-size:12px">Image &#9662;</button>
       </div>
       <div id="imgMenu">
         <button data-act="size">Canvas size&hellip;</button>
@@ -591,6 +603,7 @@ if (location.hash === '#forget') {
         <button data-act="flipH">Flip left &harr; right</button>
         <button data-act="flipV">Flip top &harr; bottom</button>
         <button data-act="rotate">Rotate 90&deg; clockwise</button>
+        <button data-act="colours">Colours&hellip;</button>
       </div>
       <div class="div"></div>
       <div class="lab" style="padding:2px 6px 4px">Colour</div>
@@ -885,6 +898,41 @@ if (location.hash === '#forget') {
       <div class="hint">Empty cells are skipped, and the sheet itself stays open. Rename what
       comes out before you save it: the game reads the name.</div>
       <div class="row" style="margin-top:10px"><button id="bSplitGo" class="primary" style="width:100%">Split</button></div>
+    </div>
+  </div>
+</div>
+<div id="colModal">
+  <div class="box" role="dialog" aria-label="Change colours">
+    <div class="mhd">Change colours<button id="bColClose">Cancel</button></div>
+    <div class="pad">
+      <label class="master"><input type="radio" name="coMode" value="swap" checked>
+        <span><b>Swap one colour.</b> Every pixel of one colour becomes another, and nothing else changes.</span></label>
+      <div class="coset" id="coSwap">
+        <div class="hint" style="font-size:11px">Change this colour, from the sprite:</div>
+        <div id="coFrom"></div>
+        <div class="row"><span class="hint" style="font-size:11px">to</span>
+          <input id="coTo" type="color" style="width:34px; height:22px; padding:1px">
+          <input id="coToHex" type="text" style="width:76px" aria-label="New colour as hex"></div>
+      </div>
+      <label class="master"><input type="radio" name="coMode" value="tint">
+        <span><b>Tint.</b> Turn every colour towards one, keeping its light and dark, so the shading stays.</span></label>
+      <div class="cogrid" id="coTint">
+        <span class="hint">Colour</span><input id="coTintC" type="color" value="#4a7bd0"><span></span>
+        <span class="hint">Strength</span><input id="coTintK" type="range" min="0" max="100" value="100"><span class="mono" id="coTintKN"></span>
+      </div>
+      <label class="master"><input type="radio" name="coMode" value="shift">
+        <span><b>Shift.</b> Move every colour round the colour wheel, or make them stronger, weaker, lighter or darker.</span></label>
+      <div class="cogrid" id="coShift">
+        <span class="hint">Hue</span><input id="coH" type="range" min="-180" max="180" value="0"><span class="mono" id="coHN"></span>
+        <span class="hint">Strength</span><input id="coS" type="range" min="-100" max="100" value="0"><span class="mono" id="coSN"></span>
+        <span class="hint">Light</span><input id="coL" type="range" min="-100" max="100" value="0"><span class="mono" id="coLN"></span>
+      </div>
+      <div class="row" style="margin:8px 0 4px"><span class="hint" style="font-size:11px">Change</span>
+        <select id="coScope"></select></div>
+      <label class="hint" id="coSelRow" style="display:flex; align-items:center; gap:6px; margin:2px 0 4px"><input type="checkbox" id="coSel" style="margin:0"> Only inside the selected box</label>
+      <div class="hint" id="coSays" style="margin:6px 0 4px; color:var(--text)"></div>
+      <div class="hint">The canvas shows the change as you go. Clear pixels stay clear, and one undo takes it back.</div>
+      <div class="row" style="margin-top:10px"><button id="bColGo" class="primary" style="width:100%">Apply</button></div>
     </div>
   </div>
 </div>
@@ -1515,6 +1563,7 @@ function drawSaved() {
   S.sprites.forEach(function (x) { if (saveState(x) === 'no') n++; });
   $('unsavedN').textContent = n + ' not saved';
   $('unsavedN').style.display = n ? '' : 'none';
+  $('bSaveAll').style.display = n > 1 && FS_OK ? '' : 'none';
   $('unsavedN').title = 'Go to the next sprite that is not saved';
   pill.style.display = s ? '' : 'none';
   if (!s) return;
@@ -2183,6 +2232,171 @@ function applySize() {
   if (what === 'both') scaleSprite(s.w * f, s.h * f);
   else if (what === 'canvas') resizeCanvas(s.w * f, s.h * f, szAnchorX, szAnchorY);
   else scaleImageOnly(f, szAnchorX, szAnchorY);
+}
+
+// ---------- changing colours: swap one, tint them all, or shift them all ----------
+// Each works colour by colour, never pixel by pixel, so the sprite keeps exactly as many
+// colours as it had (two can land on one, a new one is never mixed in) and alpha is never
+// touched. While the dialog is open the sprite on screen shows the change; Cancel puts
+// back the very frames it had, and Apply makes one undo step for each sprite it changed.
+var CO = null;   // { s, frames: the frames as they were, from: the colour to swap }
+function rgb2hsl(c) {
+  var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  var l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+  if (d) {
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  return [h, s, l];
+}
+function hsl2rgb(h, s, l) {
+  h = ((h % 1) + 1) % 1; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+  if (!s) { var v = Math.round(l * 255); return [v, v, v]; }
+  var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  var f = function (t) {
+    t = ((t % 1) + 1) % 1;
+    return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+  };
+  return [Math.round(f(h + 1 / 3) * 255), Math.round(f(h) * 255), Math.round(f(h - 1 / 3) * 255)];
+}
+// what the dialog asks for, as a function from one colour to its new one (null: no change)
+function colourRule() {
+  var m = document.querySelector('input[name=coMode]:checked').value;
+  if (m === 'swap') {
+    var from = CO.from, to = hex2rgb($('coTo').value);
+    if (!from || !to || rgb2hex(from) === rgb2hex(to)) return null;
+    return function (c) { return c[0] === from[0] && c[1] === from[1] && c[2] === from[2] ? to : null; };
+  }
+  if (m === 'tint') {
+    var tc = rgb2hsl(hex2rgb($('coTintC').value)), k = +$('coTintK').value / 100;
+    if (!k) return null;
+    return function (c) {
+      var n = hsl2rgb(tc[0], tc[1], rgb2hsl(c)[2]);
+      return [0, 1, 2].map(function (i) { return Math.round(c[i] + (n[i] - c[i]) * k); });
+    };
+  }
+  var dh = +$('coH').value / 360, ds = +$('coS').value / 100, dl = +$('coL').value / 100;
+  if (!dh && !ds && !dl) return null;
+  return function (c) {
+    var x = rgb2hsl(c);
+    return hsl2rgb(x[0] + dh, x[1] + (ds > 0 ? (1 - x[1]) * ds : x[1] * ds), x[2] + (dl > 0 ? (1 - x[2]) * dl : x[2] * dl));
+  };
+}
+// one frame through the rule; the same frame back when no pixel changed. box limits it
+function recolourFrame(f, w, rule, memo, box) {
+  var out = null;
+  for (var i = 0; i < f.length; i += 4) {
+    if (!f[i + 3]) continue;
+    if (box) {
+      var p = i >> 2, x = p % w, y = (p - x) / w;
+      if (x < box.x || y < box.y || x >= box.x + box.w || y >= box.y + box.h) continue;
+    }
+    var key = (f[i] << 16) | (f[i + 1] << 8) | f[i + 2], n = memo.get(key);
+    if (n === undefined) { n = rule([f[i], f[i + 1], f[i + 2]]); memo.set(key, n); }
+    if (!n || (n[0] === f[i] && n[1] === f[i + 1] && n[2] === f[i + 2])) continue;
+    if (!out) out = f.slice();
+    out[i] = n[0]; out[i + 1] = n[1]; out[i + 2] = n[2];
+  }
+  return out ? sameFile(out, f) : f;
+}
+function coScope() { return $('coScope').value; }
+function coBox() { return CO && CO.s === spr() && S.sel && coScope() !== 'family' && $('coSel').checked ? S.sel : null; }
+// the sprites, and in each the frames, that the change reaches: { s, frames } with the
+// frames as they were before the dialog
+function coTargets() {
+  var sc = coScope();
+  if (sc === 'family') return S.sprites.filter(function (x) { return x.family === CO.s.family; })
+    .map(function (x) { return { s: x, frames: x === CO.s ? CO.frames : x.frames, all: true }; });
+  return [{ s: CO.s, frames: CO.frames, all: sc === 'all' }];
+}
+function coRun(targets, rule) {
+  var memo = new Map(), box = coBox();
+  return targets.map(function (tg) {
+    var cur = tg.s === CO.s ? CO.s.cur : -1;
+    var frames = tg.frames.map(function (f, i) {
+      return rule && (tg.all || i === cur) ? recolourFrame(f, tg.s.w, rule, memo, box) : f;
+    });
+    return { s: tg.s, frames: frames, changed: frames.filter(function (f, i) { return f !== tg.frames[i]; }).length };
+  });
+}
+function drawColModal() {
+  var s = CO.s, m = document.querySelector('input[name=coMode]:checked').value;
+  $('coSwap').style.display = m === 'swap' ? '' : 'none';
+  $('coTint').style.display = m === 'tint' ? '' : 'none';
+  $('coShift').style.display = m === 'shift' ? '' : 'none';
+  $('coTintKN').textContent = $('coTintK').value + '%';
+  $('coHN').textContent = $('coH').value + '°';
+  $('coSN').textContent = $('coS').value;
+  $('coLN').textContent = $('coL').value;
+  $('coSelRow').style.display = S.sel && coScope() !== 'family' ? 'flex' : 'none';
+  Array.prototype.forEach.call($('coFrom').children, function (b) {
+    var on = CO.from && b.getAttribute('data-c') === rgb2hex(CO.from);
+    b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  // the sprite on screen shows it; the others in the folder only when Apply is pressed
+  var rule = colourRule(), res = coRun(coTargets(), rule);
+  var mine = res.filter(function (x) { return x.s === s; })[0];
+  s.frames = mine.frames; touched(s); redraw();
+  var frames = 0, sprites = 0;
+  res.forEach(function (x) { frames += x.changed; if (x.changed) sprites++; });
+  $('coSays').textContent = !rule ? (m === 'swap' ? 'Pick the colour to change, then what it becomes.' : 'Nothing to change yet.')
+    : !frames ? (m === 'swap' ? 'That colour is not in what this changes.' : 'Nothing would change.')
+    : coScope() === 'family' ? 'Changes ' + frames + (frames === 1 ? ' frame' : ' frames') + ' in ' + sprites + ' of ' + res.length + ' open ' + s.family + ' sprites.'
+    : 'Changes ' + frames + (frames === 1 ? ' frame' : ' frames') + ' of ' + s.key + '.';
+  $('bColGo').disabled = !frames;
+}
+function openColModal() {
+  var s = spr(); if (!s) { say('Nothing open', 'bad'); return; }
+  // pixels on the move are set down first, so they change with the rest; the box stays
+  if (lift) { var on = lift.s; lift = null; commit(on); }
+  CO = { s: s, frames: s.frames.slice(), from: null };
+  var cols = colourList(s, 'all').slice(0, 96), box = $('coFrom');
+  box.innerHTML = '';
+  cols.forEach(function (c) {
+    var b = document.createElement('b'), h = rgb2hex(c);
+    b.style.background = h; b.title = h; b.setAttribute('data-c', h);
+    asButton(b, 'Change ' + h);
+    b.onclick = function () { CO.from = c.slice(); drawColModal(); };
+    box.appendChild(b);
+  });
+  var cur = rgb2hex(S.color);
+  CO.from = (cols.filter(function (c) { return rgb2hex(c) === cur; })[0] || cols[0] || S.color).slice();
+  $('coTo').value = rgb2hex(CO.from); $('coToHex').value = rgb2hex(CO.from);   // nothing changes until you pick
+  var sc = $('coScope'), was = sc.value || 'all', n = S.sprites.filter(function (x) { return x.family === s.family; }).length;
+  sc.innerHTML = '';
+  [['frame', 'this frame'], ['all', 'every frame of ' + s.key]].concat(n > 1 ? [['family', 'every open ' + s.family + ' sprite (' + n + ')']] : [])
+    .forEach(function (o) { var e = document.createElement('option'); e.value = o[0]; e.textContent = o[1]; sc.appendChild(e); });
+  sc.value = s.frames.length > 1 || was !== 'frame' ? (was === 'family' && n < 2 ? 'all' : was) : 'frame';
+  if (!sc.value) sc.value = 'all';
+  $('coSel').checked = !!S.sel;
+  $('colModal').className = 'show';
+  drawColModal();
+  $('bColGo').focus();
+}
+function colOpen() { return $('colModal').className === 'show'; }
+function closeColModal() {
+  if (!colOpen()) return;
+  $('colModal').className = '';
+  if (CO && S.sprites.indexOf(CO.s) >= 0) { CO.s.frames = CO.frames; touched(CO.s); }
+  CO = null; redraw();
+}
+function applyColours() {
+  if (!CO) return;
+  var rule = colourRule(); if (!rule) return;
+  var res = coRun(coTargets(), rule), s = CO.s, frames = 0, names = [];
+  CO.s.frames = CO.frames;   // each sprite takes its change through commit, from where it was
+  $('colModal').className = ''; CO = null;
+  res.forEach(function (x) {
+    if (!x.changed) return;
+    x.s.frames = x.frames; x.s.cur = Math.min(x.s.cur, x.frames.length - 1);
+    commit(x.s);
+    frames += x.changed; names.push(x.s.key);
+  });
+  checkAlpha(); redraw(); scheduleSave();
+  say(!frames ? 'Nothing changed.' : names.length > 1
+    ? 'Changed ' + frames + ' frames in ' + names.length + ' sprites: ' + someOf(names) + '. Each one undoes on its own.'
+    : 'Changed ' + frames + (frames === 1 ? ' frame' : ' frames') + ' of ' + names[0] + '.', 'good');
 }
 
 // ---------- copy and paste ----------
@@ -7305,39 +7519,46 @@ function saveOver(force) {
     redraw();
     return true;
   }
-
+  // the name changed under the button between redraws: fall back to plain export
+  if (!hasPlace(s)) { exportAll(false, force); return false; }
+  writeSprite(s).then(function (res) { say(res.msg, res.tone); scheduleSave(); redraw(); });
+  return false;
+}
+// somewhere Save can write without asking: a chosen folder, or files of these names
+function hasPlace(s) { return !!(s.dest && s.dest.handle) || canSaveOver(s); }
+// writes one sprite where it goes and says how that went, as { ok, msg, tone }; the
+// checks are the caller's to make first
+function writeSprite(s) {
   var names = exportNames(s);
 
   // a chosen folder takes every frame, whatever the files were called before
   if (s.dest && s.dest.handle) {
     var dsoft = hardOn() ? countSoft(s) : 0;
-    askWrite(s.dest.handle).then(function (ok) {
-      if (!ok) { say('The browser was not allowed to write in ' + s.dest.label + '. Nothing was touched.', 'bad'); return; }
+    return askWrite(s.dest.handle).then(function (ok) {
+      if (!ok) return { ok: false, tone: 'bad', msg: 'The browser was not allowed to write in ' + s.dest.label + '. Nothing was touched.' };
       var dchain = Promise.resolve(), dsig = fileSig(s), dplace = s.dest.label;
       names.forEach(function (n, i) {
         dchain = dchain.then(function () {
           return s.dest.handle.getFileHandle(n, { create: true }).then(function (h) { return writeFrame(s, i, h); });
         });
       });
-      dchain.then(function () {
+      return dchain.then(function () {
         s.bytes = [];
         wroteDisk(s, dsig, dplace);
         // a rename or a deleted frame leaves last save's files behind; say so, as Save over does
         var left = (s.destWrote || []).filter(function (n) { return names.indexOf(n) < 0; });
         s.destWrote = names.slice();
-        say('Saved ' + names.join(', ') + ' into ' + s.dest.label +
+        return { ok: true, tone: 'good', msg: 'Saved ' + names.join(', ') + ' into ' + s.dest.label +
           (dsoft ? '. ' + dsoft + ' part see-through pixels were snapped on the way out' : '') +
           (left.length ? '. ' + left.join(', ') + ' from the last save ' + (left.length > 1 ? 'are' : 'is') + ' still in there; delete ' + (left.length > 1 ? 'them yourself if they' : 'it yourself if it') + ' should go' : '') +
-          '. Run npm run pack-art', 'good');
-        scheduleSave(); redraw();
+          '. Run npm run pack-art' };
       }, function () {
-        s.disk = null; scheduleSave(); redraw();   // some of the files may be new and some old
-        say('Could not write into ' + s.dest.label + '. The folder may have moved. Export still works.', 'bad');
+        s.disk = null;   // some of the files may be new and some old
+        return { ok: false, tone: 'bad', msg: 'Could not write into ' + s.dest.label + '. The folder may have moved. Export still works.' };
       });
     }, function () {
-      say('The browser would not ask for leave to write in ' + s.dest.label + '. Nothing was touched. Press Save again.', 'bad');
+      return { ok: false, tone: 'bad', msg: 'The browser would not ask for leave to write in ' + s.dest.label + '. Nothing was touched. Press Save again.' };
     });
-    return false;
   }
 
   names = placeNames(s);
@@ -7347,8 +7568,6 @@ function saveOver(force) {
     if (h) inPlace.push({ i: i, name: n, h: h });
     else fresh.push({ i: i, name: n });
   });
-  // the name changed under the button between redraws: fall back to plain export
-  if (!inPlace.length) { exportAll(false, force); return false; }
 
   var soft = hardOn() ? countSoft(s) : 0;
   var wrote = [], blocked = [], failed = [], sig = fileSig(s);
@@ -7367,7 +7586,7 @@ function saveOver(force) {
   fresh.forEach(function (p) {
     chain = chain.then(function () { return saveFrame(s, p.i, p.name).catch(function () { failed.push(p.name); }); });
   });
-  chain.then(function () {
+  return chain.then(function () {
     if (blocked.length || failed.length) { if (wrote.length) s.disk = null; }
     else wroteDisk(s, sig, inPlace[0].h.dir || '');
     if (wrote.length) s.bytes = [];   // what is on disk now is exactly what this editor writes
@@ -7380,14 +7599,61 @@ function saveOver(force) {
     if (failed.length) bits.push('Could not write ' + list(failed) + '. The file may have moved. Export still works');
     var stale = (s.handles || []).filter(function (h) { return h && names.indexOf(h.name) < 0; }).map(function (h) { return h.name; });
     if (wrote.length && stale.length) bits.push(list(stale) + ' on disk ' + (stale.length > 1 ? 'are' : 'is') + ' not a frame of this sprite any more. Delete ' + (stale.length > 1 ? 'them yourself if they' : 'it yourself if it') + ' should go');
-    if (wrote.length && !blocked.length && !failed.length) {
-      bits.push('Run npm run pack-art' + (soft ? '. ' + soft + ' part see-through pixels were snapped on the way out' : ''));
-    }
-    say(bits.join('. '), (blocked.length || failed.length) ? 'bad' : 'good');
-    scheduleSave();
-    redraw();
+    var ok = !!wrote.length && !blocked.length && !failed.length;
+    if (ok) bits.push('Run npm run pack-art' + (soft ? '. ' + soft + ' part see-through pixels were snapped on the way out' : ''));
+    return { ok: ok, tone: ok ? 'good' : 'bad', msg: bits.join('. ') };
   });
-  return false;
+}
+// ---------- Save all: every sprite that is not saved, each where its own Save would go ----------
+// It only writes what Save would write without a question. A sprite with nowhere to go, one
+// the packer would refuse, and one whose file something else has changed since are left
+// for you, named, because each of those is a choice only you can make.
+var savingAll = false;
+function unsavedList() { return S.sprites.filter(function (x) { return saveState(x) === 'no'; }); }
+function saveAll() {
+  if (savingAll) return;
+  var s = spr();
+  // what is typed in the name boxes counts, as it does for Cmd+S
+  if (s && $('key').value !== s.key) $('key').onchange();
+  if (s && $('family').value !== s.family) $('family').onchange();
+  var todo = unsavedList();
+  if (!todo.length) { say('Everything is saved.', 'good'); return; }
+  var go = [], nowhere = [], refused = [], outside = [], twin = [];
+  var where = function (x) { return (x.dest && x.dest.label) || ((x.handles || [])[0] && x.handles[0].dir) || ''; };
+  todo.forEach(function (x) {
+    if (x.outside) outside.push(x.key);
+    else if (!FS_OK || !hasPlace(x)) nowhere.push(x.key);
+    else if (fullCheck(x).bad.length) refused.push(x.key);
+    // two open sprites of one name write the same files, and the second would win unseen
+    else if (S.sprites.some(function (y) { return y !== x && y.key === x.key && where(y) === where(x); })) twin.push(x.key);
+    else go.push(x);
+  });
+  if (!go.length) { say('Nothing could be saved without asking you. ' + leftWords(nowhere, refused, outside, twin), 'bad'); redraw(); return; }
+  savingAll = true;
+  say('Saving ' + go.length + (go.length === 1 ? ' sprite' : ' sprites') + '…');
+  var saved = [], failed = [], chain = Promise.resolve();
+  go.forEach(function (x) {
+    chain = chain.then(function () {
+      return writeSprite(x).then(function (res) { (res.ok ? saved : failed).push(x.key); },
+        function () { failed.push(x.key); });
+    });
+  });
+  chain.then(function () {
+    savingAll = false;
+    var msg = saved.length ? 'Saved ' + saved.length + (saved.length === 1 ? ' sprite: ' : ' sprites: ') + someOf(saved) + '. Run npm run pack-art.' : '';
+    if (failed.length) msg += (msg ? ' ' : '') + 'Could not write ' + someOf(failed) + '. Open ' + (failed.length === 1 ? 'it' : 'each') + ' and press Save to see why.';
+    var left = leftWords(nowhere, refused, outside, twin);
+    say(msg + (left ? ' ' + left : ''), failed.length || left ? 'bad' : 'good');
+    scheduleSave(); redraw();
+  });
+}
+function leftWords(nowhere, refused, outside, twin) {
+  var bits = [];
+  if (outside.length) bits.push(someOf(outside) + ' changed outside Myrling since you saved, so ' + (outside.length === 1 ? 'it was' : 'they were') + ' left alone. Save ' + (outside.length === 1 ? 'it' : 'each') + ' on its own to write over that');
+  if (nowhere.length) bits.push(someOf(nowhere) + (nowhere.length === 1 ? ' has' : ' have') + ' no folder yet. Press Save on one to pick it');
+  if (refused.length) bits.push('The packer would refuse ' + someOf(refused) + '. The checks panel says why');
+  if (twin.length) bits.push(someOf(twin) + (twin.length === 1 ? ' shares' : ' share') + ' a name with another open sprite, so saving would write the same files. Rename one');
+  return bits.length ? 'Not saved: ' + bits.join('. ') + '.' : '';
 }
 
 // ---------- the two side columns, draggable ----------
@@ -7798,6 +8064,7 @@ $('pbPath').onclick = function () {
 };
 // the rest of the redesign's wiring: the add menu, the tabs, references, rules, corners
 $('unsavedN').onclick = nextUnsaved;
+$('bSaveAll').onclick = saveAll;
 $('bAdd').onclick = function (e) { e.stopPropagation(); $('addMenu').className = $('addMenu').className === 'show' ? '' : 'show'; };
 $('addMenu').onclick = function (e) { e.stopPropagation(); };
 function closeAddMenu() { $('addMenu').className = ''; }
@@ -7991,7 +8258,7 @@ $('bSettings').onclick = openSettings;
 $('bSettingsClose').onclick = closeSettings;
 var IMAGE_ACTS = {
   size: openSizeModal, crop: cropToSelection, trim: trimSprite,
-  flipH: flipFrame, flipV: flipVertical, rotate: rotateSprite
+  flipH: flipFrame, flipV: flipVertical, rotate: rotateSprite, colours: openColModal
 };
 $('bImage').onclick = function (e) { e.stopPropagation(); $('imgMenu').className = $('imgMenu').className === 'show' ? '' : 'show'; };
 $('imgMenu').onclick = function (e) {
@@ -8002,6 +8269,15 @@ $('imgMenu').onclick = function (e) {
   IMAGE_ACTS[b.getAttribute('data-act')]();
 };
 $('bSizeClose').onclick = closeSizeModal;
+$('bColClose').onclick = closeColModal;
+$('bColGo').onclick = applyColours;
+$('colModal').onclick = function (e) { if (e.target === this) closeColModal(); };
+['coTo', 'coTintC', 'coTintK', 'coH', 'coS', 'coL', 'coScope', 'coSel'].forEach(function (id) {
+  $(id).addEventListener('input', function () { if (id === 'coTo') $('coToHex').value = this.value; if (CO) drawColModal(); });
+  $(id).addEventListener('change', function () { if (CO) drawColModal(); });
+});
+$('coToHex').oninput = function () { var c = hex2rgb(this.value); if (c) { $('coTo').value = rgb2hex(c); if (CO) drawColModal(); } };
+Array.prototype.forEach.call(document.querySelectorAll('input[name=coMode]'), function (r) { r.onchange = function () { if (CO) drawColModal(); }; });
 $('bSizeGo').onclick = applySize;
 $('sizeModal').onclick = function (e) { if (e.target === this) closeSizeModal(); };
 // the tilesheet dialog: every field redraws the line that says what it adds up to
@@ -8362,7 +8638,7 @@ window.addEventListener('keydown', function (e) {
     var s = spr();
     if (s && $('key').value !== s.key) $('key').onchange();
     if (s && $('family').value !== s.family) $('family').onchange();
-    saveKey();
+    if (e.shiftKey && FS_OK) saveAll(); else saveKey();
     return;
   }
   // Cmd with =, - or 0 zooms the canvas from anywhere, a text box included, and is taken
@@ -8427,6 +8703,11 @@ window.addEventListener('keydown', function (e) {
   }
   if (sizeOpen()) {
     if (e.key === 'Escape') { e.preventDefault(); closeSizeModal(); }
+    return;
+  }
+  if (colOpen()) {
+    if (e.key === 'Escape') { e.preventDefault(); closeColModal(); }
+    if (e.key === 'Enter' && !$('bColGo').disabled && e.target.tagName !== 'BUTTON') { e.preventDefault(); applyColours(); }
     return;
   }
   if (sheetModalOpen()) {
@@ -8527,7 +8808,7 @@ window.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape' || keyWait) return;
   var t = e.target.tagName;
   if (t !== 'INPUT' && t !== 'TEXTAREA') return;
-  var shut = [[genOpen, closeGen], [settingsOpen, closeSettings], [sizeOpen, closeSizeModal],
+  var shut = [[genOpen, closeGen], [settingsOpen, closeSettings], [sizeOpen, closeSizeModal], [colOpen, closeColModal],
     [sheetModalOpen, closeSheetModal], [splitModalOpen, closeSplitModal],
     [newSheetModalOpen, closeNewSheetModal], [addSheetModalOpen, closeAddToSheetModal],
     [importOpen, cancelImport], [aiOpen, cancelAi]];
@@ -8538,7 +8819,7 @@ window.addEventListener('keydown', function (e) {
 });
 // Tab stays inside an open dialog, round and round, rather than wandering off into the
 // panels behind the veil where nothing it lands on can be seen or pressed
-var MODAL_IDS = ['settings', 'gen', 'sizeModal', 'sheetModal', 'splitModal', 'newSheetModal', 'addSheetModal', 'importModal', 'aiModal'];
+var MODAL_IDS = ['settings', 'gen', 'sizeModal', 'colModal', 'sheetModal', 'splitModal', 'newSheetModal', 'addSheetModal', 'importModal', 'aiModal'];
 window.addEventListener('keydown', function (e) {
   if (e.key !== 'Tab' || e.defaultPrevented) return;
   var box = null;
@@ -8586,7 +8867,7 @@ window.EDITOR = {
   undo: undo, redo: redo, commit: commit, blank: blank, checkSprite: checkSprite,
   cleanName: cleanName, saveStore: saveStore, loadStore: loadStore, flipFrame: flipFrame,
   nudge: nudge, exportNames: exportNames, STORE_KEY: STORE_KEY,
-  saveOver: saveOver, canSaveOver: canSaveOver, handleFor: handleFor,
+  saveOver: saveOver, canSaveOver: canSaveOver, saveAll: saveAll, handleFor: handleFor,
   copySel: copySel, pasteClip: pasteClip, snapEnd: snapEnd, setTool: setTool,
   showKeys: showKeys, drawPathBar: drawPathBar, moveFrame: moveFrame,
   moveSprite: moveSprite, deleteFrame: deleteFrame, duplicateFrame: duplicateFrame, duplicateSprite: duplicateSprite,
@@ -8602,10 +8883,20 @@ window.EDITOR = {
   sheetPreview: { setCell: setSheetCell, board: function () { return spr().board; }, paintBoard: paintBoard, clearBoard: clearBoard,
                   fillBoard: fillBoard, roughJoin: roughJoin, curCell: curCell, cellPitch: cellPitch, boardIndexAt: boardIndexAt, cycleBoardSize: cycleBoardSize },
   image: { size: openSizeModal, resizeCanvas: resizeCanvas, byEdges: resizeByEdges, scale: scaleSprite, scaleImage: scaleImageOnly,
-           crop: cropToSelection, trim: trimSprite, flipH: flipFrame, flipV: flipVertical, rotate: rotateSprite,
+           crop: cropToSelection, trim: trimSprite, colours: openColModal, flipH: flipFrame, flipV: flipVertical, rotate: rotateSprite,
            sheet: openSheetModal, split: function () { openSplitModal(); }, add: function () { openAddToSheetModal(); } },
   showTab: showTab, RULE_DEFS: RULE_DEFS, rulesChanged: rulesChanged, closeSprite: closeSprite
 };
+// the Mac app's title bar and menus reach in here while a dialog may be up. The colours
+// dialog has the sprite showing its change, so anything that edits puts that back first
+['undo', 'redo'].forEach(function (k) {
+  var f = window.EDITOR[k];
+  window.EDITOR[k] = function () { closeColModal(); return f.apply(this, arguments); };
+});
+Object.keys(window.EDITOR.image).forEach(function (k) {
+  var f = window.EDITOR.image[k];
+  if (k !== 'colours') window.EDITOR.image[k] = function () { closeColModal(); return f.apply(this, arguments); };
+});
 </script>
 </body>
 </html>

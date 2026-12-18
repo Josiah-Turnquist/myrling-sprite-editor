@@ -238,6 +238,11 @@ top of the list goes to the next one that is not. It compares the picture with w
 last written, so undoing back to that reads as saved again, and a new name or another folder
 reads as not saved. Export only counts where Save has nowhere to write.
 
+**Save all** (or `Shift + Cmd + S`) sits beside Save once more than one sprite is not
+saved, and saves each of them where its own Save would go. It only does what Save would do
+without asking. It leaves alone, and names, any sprite with no folder yet, any the packer
+would refuse, any whose file something else has changed, and two open sprites of one name.
+
 Plain words about how it behaves:
 
 - The browser asks **once per file** the first time, with its own "save changes" prompt.
@@ -430,6 +435,13 @@ the Image menu — works on every frame at once, as one undo step:
 - **Trim to the pixels** cuts it down to what is painted, so the bottom row is the feet.
   A tilesheet trims to the painted cells instead, so no tile is cut in half.
 - **Flip** left–right or top–bottom, and **rotate** a quarter turn clockwise.
+- **Colours…** changes colours three ways. *Swap one colour* turns every pixel of one
+  colour into another. *Tint* turns every colour towards one you pick and keeps each
+  colour's light and dark, so the shading survives a red imp going blue. *Shift* moves them
+  round the colour wheel, or makes them stronger, weaker, lighter or darker. It works on
+  this frame, every frame, or every open sprite in the same folder, and only inside the
+  selected box if you have one. The canvas shows the change as you go. It works colour by
+  colour, so no new in-between colours appear, and clear pixels stay clear.
 
 On a tilesheet the grid goes with the picture through all of these: the cells, the cell
 you were on and the board stay on the same tiles after a crop, a turn or a resize.
