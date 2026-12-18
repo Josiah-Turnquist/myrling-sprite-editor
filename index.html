@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.17.2">
+<meta name="myrling-version" content="2026.12.18.1">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -424,6 +424,8 @@ if (location.hash === '#forget') {
   .chk.warn i{background:var(--warn)} .chk.bad i{background:var(--bad)} .chk.none i{background:var(--dim)}
   .chk.warn{color:#e0c68a} .chk.bad{color:#eda99c} .chk.none{color:var(--dim)}
   .chk b{font-weight:600}
+  .chk.pass{cursor:pointer; color:var(--dim)}
+  .chk.pass:hover{color:var(--text)}
   .master{display:flex; gap:8px; padding:8px 0; font-size:11px; color:var(--text); line-height:1.45; cursor:pointer; align-items:flex-start}
 
   /* corners, toasts, veils */
@@ -484,6 +486,8 @@ if (location.hash === '#forget') {
   }
   #settings .pad,#gen .pad{padding:10px}
   #keyRows span{display:inline-block; margin:0 10px 4px 0}
+  .keytab{display:grid; grid-template-columns:auto 1fr auto 1fr; gap:3px 10px; margin-top:10px; align-items:baseline}
+  .keytab b{font-weight:500; color:var(--text); white-space:nowrap}
   #keyRows .keycap{font:inherit; color:var(--text); background:var(--panel2); padding:0 5px; margin-right:4px; cursor:pointer; min-width:20px; line-height:18px}
   #keyRows .keycap:hover{border-color:#4d6386; color:var(--hot)}
   #keyRows .keycap.waiting{border-color:var(--warn); color:var(--warn)}
@@ -510,10 +514,7 @@ if (location.hash === '#forget') {
   <div id="empty">
     <div>
       <b>Nothing open</b>
-      Drop PNGs, folders or a zip anywhere on this window, or press + in the sprites panel.<br>
-      Numbered files open as the frames of one sprite, and a folder can be one animation.<br>
-      In Chrome, Edge and the Mac app, Save over then writes your edits straight back into those files.<br>
-      <span class="dim">Whatever is open is kept in this browser and comes back next time.</span>
+      Drop PNGs, a folder or a zip here, or press +.
     </div>
   </div>
 
@@ -563,7 +564,7 @@ if (location.hash === '#forget') {
           <span class="dim" style="font-size:11px">px</span>
         </div>
         <button id="bNewSheet"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>Tilesheet&hellip;</button>
-        <div class="hint">Or drop PNGs, folders or a zip anywhere on the window. Dropped on the frames row, they join the open sprite.</div>
+        <div class="hint">Or drop files anywhere.</div>
       </div>
       <div id="stripList"></div>
     </div>
@@ -627,7 +628,7 @@ if (location.hash === '#forget') {
       <div class="crow"><div id="palette"></div></div>
       <div class="crow hint" id="palHint" style="padding-top:0"></div>
       <div class="crow" style="padding-top:6px">
-        <span class="hint" style="font-size:11px">Canvas</span>
+        <span class="hint" style="font-size:11px" title="What shows behind the sprite while you draw. Only a view: clear pixels stay clear in the file">Canvas</span>
         <span class="bgs" id="canvasBgs"></span>
         <input id="bgCustom" type="color" value="#131519" title="Any colour behind the sprite">
       </div>
@@ -636,7 +637,7 @@ if (location.hash === '#forget') {
   </div>
 
   <div id="stagebar" class="panel">
-    <div id="frames"></div>
+    <div id="frames" title="Drop PNGs here to add them as frames"></div>
     <div id="frameActs"></div>
     <div class="sep"></div>
     <button id="bPlay" title="Run the frames at game size. Space does this too.">&#9654; Play</button>
@@ -666,7 +667,7 @@ if (location.hash === '#forget') {
         <button id="bPlay2" style="padding:3px 10px; font-size:11px">&#9654; Play</button>
       </div>
       <div class="sec" id="castRow" style="display:flex; align-items:center">
-        <span class="hint" style="font-size:11px">Click a creature or the ground to swap it &#183; <span id="bEditRefs" class="lnk" role="button" tabindex="0">Edit references</span></span>
+        <span class="hint" style="font-size:11px"><span id="bEditRefs" class="lnk" role="button" tabindex="0">Edit references</span></span>
       </div>
       <div class="sec" id="tileRow" style="display:none; align-items:center; gap:8px; flex-wrap:wrap">
         <span class="hint" style="font-size:11px">Repeat every</span>
@@ -688,9 +689,9 @@ if (location.hash === '#forget') {
         <span class="chip mono" id="boardSize" role="button" tabindex="0" title="How big the board is. Click to change.">10 &#215; 6</span>
         <span class="hint" id="boardNote" style="font-size:10px; flex:1 0 100%">Drag to lay the cell down. Right-click or hold Alt to lift it, Shift-click to pick one up.</span>
       </div>
-      <div class="sec tight"><canvas id="preview" height="150"></canvas></div>
+      <div class="sec tight"><canvas id="preview" height="150" title="Click a creature or the ground to swap it"></canvas></div>
       <div class="sec winrow">
-        <span class="hint" style="font-size:11px">Window</span>
+        <span class="hint" style="font-size:11px" title="Screen pixels to one drawn pixel: the size a player sees. The game runs at 2 to 4">Window</span>
         <div class="seg" id="scales"></div>
         <span id="fpsChip" class="chip mono" role="button" tabindex="0" title="How fast Play runs. Click to change.">6 / s</span>
         <div id="speedPop" class="panel">
@@ -742,12 +743,8 @@ if (location.hash === '#forget') {
 
     <div id="paneChecks" class="pane">
       <div class="sec" style="display:flex; align-items:center; justify-content:space-between; padding-top:12px">
-        <span class="hint" style="font-size:11px">Your game&#8217;s rules</span>
+        <label class="hint" style="font-size:11px; display:flex; align-items:center; gap:6px; cursor:pointer" title="On: paint lands solid, and a sprite the packer would refuse is not saved without asking. Off: anything goes."><input type="checkbox" id="rulesBox" checked style="margin:0"> Game rules</label>
         <span id="bEditRules" class="lnk" role="button" tabindex="0">Edit rules</span>
-      </div>
-      <div class="sec tight">
-        <label class="master"><input type="checkbox" id="rulesBox" checked>
-          <span>Hold me to this game&#8217;s rules while I draw: paint lands solid, and refusals stop a save.</span></label>
       </div>
       <div class="sec tight" id="checks"></div>
       <div class="sec tight" id="rulesEdit" style="display:none">
@@ -756,8 +753,7 @@ if (location.hash === '#forget') {
           <input id="ruleDraft" type="text" placeholder="New rule&hellip;">
           <button id="bAddRule">Add</button>
         </div>
-        <div class="hint" style="margin-top:6px">These are your game&#8217;s rules, not the editor&#8217;s &#8212; add, retire or rewrite them to match your own packer.
-          A rule you write is listed as a reminder until it is wired to a check.</div>
+        <div class="hint" style="margin-top:6px">A rule you add is a reminder until a check is written for it.</div>
         <div class="row" style="margin-top:8px"><button id="bRulesReset" style="width:100%">Back to Eldermyr&#8217;s rules</button></div>
       </div>
       <div style="height:14px"></div>
@@ -767,7 +763,7 @@ if (location.hash === '#forget') {
   <div id="snapHint"></div>
   <div id="gripL" class="grip" title="Drag to make the sprites and tools panels wider or narrower. Double click puts it back."></div>
   <div id="gripR" class="grip" title="Drag to make the inspector wider or narrower. Double click puts it back."></div>
-  <div id="keptNote" role="button" tabindex="0" title="What this browser is keeping. Click for details.">kept in this browser</div>
+  <div id="keptNote" role="button" tabindex="0" title="Myrling's own copy of what is open, apart from your files. Click for details.">Backup</div>
   <div id="keptPop" class="panel">
     <div id="keptText"></div>
     <div class="row" style="margin-top:8px"><button id="bForget" style="width:100%">Forget all</button></div>
@@ -792,18 +788,19 @@ if (location.hash === '#forget') {
       <div id="lookRows"></div>
       <div class="row" style="margin:10px 0 14px"><button id="bLookReset" style="width:100%">Back to the usual colours</button></div>
       <div class="lab" style="margin-bottom:8px">Keys</div>
-      <div style="margin-bottom:6px">Click one, press the new key. A taken key swaps.</div>
+      <div style="margin-bottom:6px">Click a key to change it.</div>
       <div id="keyRows" class="mono"></div>
-      <div class="mono" style="margin-top:8px">
-        Cmd or Ctrl + Z undo &nbsp; Shift + Z redo<br>
-        Cmd+C copy &nbsp; Cmd+X cut &nbsp; Cmd+V paste &nbsp; Cmd+S save<br>
-        - and + zoom, or the wheel &nbsp; 0 fits &nbsp; Shift + wheel or middle drag moves about &nbsp; Space play<br>
-        Arrows nudge the box, or the picture &nbsp; Delete clears the box &nbsp; Esc drops it<br>
-        [ and ] step to the cell before or after, on a tilesheet &nbsp; Shift with either selects it
+      <div class="keytab mono">
+        <b>Cmd Z</b><span>undo</span><b>Shift Z</b><span>redo</span>
+        <b>Cmd C X V</b><span>copy, cut, paste</span><b>Cmd S</b><span>save</span>
+        <b>Shift Cmd S</b><span>save all</span><b>&minus; + &middot; wheel</b><span>zoom</span>
+        <b>0</b><span>fit</span><b>Shift wheel</b><span>move about</span>
+        <b>Space</b><span>play</span><b>Arrows</b><span>nudge box or picture</span>
+        <b>Delete</b><span>clear the box</span><b>Esc</b><span>drop the box</span>
+        <b>[ ]</b><span>cell before, after</span><b>Shift [ ]</b><span>select that cell</span>
+        <b>Right drag</b><span>rub out</span><b>Middle drag</b><span>move about</span>
+        <b>Square + Shift</b><span>true square</span><b>Square + Alt</b><span>outline &harr; filled</span>
       </div>
-      <div style="margin-top:8px">Square: Shift squares the box off, Alt flips outline and filled
-      for one drag. Spray keeps puffing while you hold it still, and its Size and Flow sit
-      under the tools. Right drag rubs out with any tool.</div>
       <div class="row" style="margin-top:10px"><button id="bKeysReset" style="width:100%">Back to the usual keys</button></div>
     </div>
   </div>
@@ -815,7 +812,7 @@ if (location.hash === '#forget') {
       <div class="hint" id="szNow" style="margin:0 0 8px"></div>
 
       <label class="master"><input type="radio" name="szMode" value="edge" checked>
-        <span><b>By edge.</b> Add pixels to a side with a positive number, take them away with a negative one.</span></label>
+        <span title="A positive number adds pixels on that side, a negative one takes them away"><b>Edges</b></span></label>
       <div class="szgrid" id="szEdge">
         <span class="hint">Top</span><input id="szT" type="number" value="0">
         <span class="hint">Bottom</span><input id="szB" type="number" value="0">
@@ -824,7 +821,7 @@ if (location.hash === '#forget') {
       </div>
 
       <label class="master"><input type="radio" name="szMode" value="size">
-        <span><b>To a size.</b> The pixels stay the size they are; the anchor says which part of the picture stays put.</span></label>
+        <span title="The pixels stay the size they are; the anchor says which part stays put"><b>Size</b></span></label>
       <div class="row" id="szSizeRow" style="margin:2px 0 6px 22px; align-items:center">
         <input id="szW" type="number" min="1" max="4096" style="width:64px"> <span class="dim">&times;</span>
         <input id="szH" type="number" min="1" max="4096" style="width:64px">
@@ -832,7 +829,7 @@ if (location.hash === '#forget') {
       </div>
 
       <label class="master"><input type="radio" name="szMode" value="scale">
-        <span><b>Scale.</b> Make the picture smaller or bigger. Pixels stay crisp; halves and whole multiples come out cleanest.</span></label>
+        <span title="Smaller or bigger, pixels crisp. Halves and whole multiples come out cleanest"><b>Scale</b></span></label>
       <div class="row" id="szScaleRow" style="margin:2px 0 6px 22px; align-items:center">
         <div class="seg" id="szQuick" style="flex-basis:100%; margin-bottom:6px"></div>
         <span class="hint">by</span>
@@ -852,7 +849,6 @@ if (location.hash === '#forget') {
       </div>
 
       <div class="hint" id="szBecomes" style="margin:8px 0 4px; color:var(--text)"></div>
-      <div class="hint">Every frame changes together, and one undo takes it all back.</div>
       <div class="row" style="margin-top:10px"><button id="bSizeGo" class="primary" style="width:100%">Apply</button></div>
     </div>
   </div>
@@ -870,8 +866,6 @@ if (location.hash === '#forget') {
         <span class="hint">Gap</span><input id="shGap" type="number" min="0" max="4096" value="0">
       </div>
       <div class="hint" id="shReadout" style="margin:8px 0 4px; color:var(--text)"></div>
-      <div class="hint">A sheet is a way of working, not a way of shipping. The game reads one
-      PNG a tile, so split the sheet back into sprites before you save.</div>
       <div class="rule"></div>
       <div class="row" style="margin:8px 0 2px; align-items:center; gap:6px">
         <span class="hint">Grow to fit</span>
@@ -895,15 +889,10 @@ if (location.hash === '#forget') {
     <div class="pad">
       <div class="hint" id="spNow" style="margin:0 0 8px"></div>
       <label class="master"><input type="radio" name="spHow" value="rows" checked>
-        <span><b>One sprite per row.</b> Each row that has anything in it becomes one sprite, and
-        the cells along the row become its frames. The game picks a tile's frame from the
-        world, so a row is one terrain type and its variants.</span></label>
+        <span title="A row is one terrain type and its variants: each row becomes a sprite, its cells the frames"><b>One sprite per row</b> <span class="dim">&middot; cells become frames</span></span></label>
       <label class="master"><input type="radio" name="spHow" value="cells">
-        <span><b>One sprite per cell.</b> Every cell that has anything in it becomes its own
-        sprite with one frame. This is for a sheet of unrelated tiles.</span></label>
+        <span title="For a sheet of unrelated tiles"><b>One sprite per cell</b></span></label>
       <div class="hint" id="spNote" style="margin:8px 0 4px; color:var(--text)"></div>
-      <div class="hint">Empty cells are skipped, and the sheet itself stays open. Rename what
-      comes out before you save it: the game reads the name.</div>
       <div class="row" style="margin-top:10px"><button id="bSplitGo" class="primary" style="width:100%">Split</button></div>
     </div>
   </div>
@@ -913,22 +902,22 @@ if (location.hash === '#forget') {
     <div class="mhd">Change colours<button id="bColClose">Cancel</button></div>
     <div class="pad">
       <label class="master"><input type="radio" name="coMode" value="swap" checked>
-        <span><b>Swap one colour.</b> Every pixel of one colour becomes another, and nothing else changes.</span></label>
+        <span title="Every pixel of one colour becomes another, and nothing else changes"><b>Swap</b></span></label>
       <div class="coset" id="coSwap">
-        <div class="hint" style="font-size:11px">Change this colour, from the sprite:</div>
+        <div class="hint" style="font-size:11px">From</div>
         <div id="coFrom"></div>
-        <div class="row"><span class="hint" style="font-size:11px">to</span>
+        <div class="row"><span class="hint" style="font-size:11px">To</span>
           <input id="coTo" type="color" style="width:34px; height:22px; padding:1px">
           <input id="coToHex" type="text" style="width:76px" aria-label="New colour as hex"></div>
       </div>
       <label class="master"><input type="radio" name="coMode" value="tint">
-        <span><b>Tint.</b> Turn every colour towards one, keeping its light and dark, so the shading stays.</span></label>
+        <span title="Every colour turns towards one, keeping its light and dark, so the shading stays"><b>Tint</b></span></label>
       <div class="cogrid" id="coTint">
         <span class="hint">Colour</span><input id="coTintC" type="color" value="#4a7bd0"><span></span>
         <span class="hint">Strength</span><input id="coTintK" type="range" min="0" max="100" value="100"><span class="mono" id="coTintKN"></span>
       </div>
       <label class="master"><input type="radio" name="coMode" value="shift">
-        <span><b>Shift.</b> Move every colour round the colour wheel, or make them stronger, weaker, lighter or darker.</span></label>
+        <span title="Move every colour round the colour wheel, or make them stronger, weaker, lighter or darker"><b>Shift</b></span></label>
       <div class="cogrid" id="coShift">
         <span class="hint">Hue</span><input id="coH" type="range" min="-180" max="180" value="0"><span class="mono" id="coHN"></span>
         <span class="hint">Strength</span><input id="coS" type="range" min="-100" max="100" value="0"><span class="mono" id="coSN"></span>
@@ -938,7 +927,6 @@ if (location.hash === '#forget') {
         <select id="coScope"></select></div>
       <label class="hint" id="coSelRow" style="display:flex; align-items:center; gap:6px; margin:2px 0 4px"><input type="checkbox" id="coSel" style="margin:0"> Only inside the selected box</label>
       <div class="hint" id="coSays" style="margin:6px 0 4px; color:var(--text)"></div>
-      <div class="hint">The canvas shows the change as you go. Clear pixels stay clear, and one undo takes it back.</div>
       <div class="row" style="margin-top:10px"><button id="bColGo" class="primary" style="width:100%">Apply</button></div>
     </div>
   </div>
@@ -985,8 +973,6 @@ if (location.hash === '#forget') {
         <span class="hint">Name</span><input id="nsName" type="text" value="sheet" style="grid-column:2/5">
       </div>
       <div class="hint" id="nsNote" style="margin:8px 0 4px; color:var(--text)"></div>
-      <div class="hint">Cells are square here; the grid dialog changes them afterwards. The game
-      reads one PNG a tile, so split the sheet back into sprites before you save.</div>
       <div class="row" style="margin-top:10px"><button id="bNewSheetGo" class="primary" style="width:100%">Make</button></div>
     </div>
   </div>
@@ -1016,15 +1002,14 @@ if (location.hash === '#forget') {
         <input id="plKey" type="password" class="mono" placeholder="PixelLab API key" style="flex:1; min-width:0">
       </div>
       <div class="hint" style="margin:4px 0 8px">
-        The key stays in this browser and is sent only to api.pixellab.ai, when you press
-        Generate. Each image spends PixelLab credits — the answer says how much.
+        Stays on this computer; only sent to PixelLab. Images cost credits.
       </div>
       <textarea id="plPrompt" rows="2" placeholder="a moss-covered bog troll, side view, facing right, standing pose"></textarea>
       <div class="row" style="margin-top:6px; align-items:center">
         <span class="dim">Size</span>
         <select id="plSize">
           <option>32</option><option>48</option><option>64</option><option>128</option>
-          <option value="16">16 — PixelLab may refuse, it wants a 32x32 area</option>
+          <option value="16" title="PixelLab wants at least 32 by 32">16 (may be refused)</option>
         </select>
         <span class="dim">How many</span>
         <select id="plCount"><option>1</option><option>2</option><option selected>4</option><option>6</option></select>
@@ -1036,7 +1021,7 @@ if (location.hash === '#forget') {
       <div style="border-top:1px solid var(--line); margin:10px -10px 8px"></div>
       <div class="hint" id="plHistNote" style="margin-bottom:4px"></div>
       <div id="plHist" class="row"></div>
-      <div class="row" style="margin-top:8px"><button id="bPlSaveAll" style="width:100%">Save the whole history to a folder&hellip;</button></div>
+      <div class="row" style="margin-top:8px"><button id="bPlSaveAll" style="width:100%">Save history&hellip;</button></div>
     </div>
   </div>
 </div>
@@ -2265,7 +2250,7 @@ function openSizeModal() {
   ['szT', 'szB', 'szL', 'szR'].forEach(function (id) { $(id).value = 0; });
   $('szW').value = s.w; $('szH').value = s.h;
   $('szSquare').checked = s.w === s.h;
-  $('szNow').textContent = 'It is ' + s.w + ' by ' + s.h + ' now, ' + s.frames.length + (s.frames.length === 1 ? ' frame.' : ' frames.');
+  $('szNow').textContent = s.w + ' \u00d7 ' + s.h + (s.frames.length > 1 ? ' \u00b7 ' + s.frames.length + ' frames, all changed together' : '');
   drawSzAnchor();
   $('sizeModal').className = 'show';
   $('szT').focus(); $('szT').select();
@@ -2408,7 +2393,7 @@ function drawColModal() {
   s.frames = mine.frames; touched(s); redraw();
   var frames = 0, sprites = 0;
   res.forEach(function (x) { frames += x.changed; if (x.changed) sprites++; });
-  $('coSays').textContent = !rule ? (m === 'swap' ? 'Pick the colour to change, then what it becomes.' : 'Nothing to change yet.')
+  $('coSays').textContent = !rule ? (m === 'swap' ? 'Pick a colour and what it becomes.' : 'Nothing to change yet.')
     : !frames ? (m === 'swap' ? 'That colour is not in what this changes.' : 'Nothing would change.')
     : coScope() === 'family' ? 'Changes ' + frames + (frames === 1 ? ' frame' : ' frames') + ' in ' + sprites + ' of ' + res.length + ' open ' + s.family + ' sprites.'
     : 'Changes ' + frames + (frames === 1 ? ' frame' : ' frames') + ' of ' + s.key + '.';
@@ -2719,8 +2704,7 @@ function openSheetModal() {
   $('shGap').value = g ? g.gap : 0;
   $('shOX').value = g ? g.ox : 0;
   $('shOY').value = g ? g.oy : 0;
-  $('shNow').textContent = 'This picture is ' + s.w + ' by ' + s.h + '.' +
-    (g ? '' : ' Nothing is ruled on it yet; ' + n + ' px is the likely cell.');
+  $('shNow').textContent = s.w + ' \u00d7 ' + s.h + (g ? '' : ' \u00b7 likely cell ' + n + ' px');
   $('shCols').value = Math.max(1, sheetCols(s) || Math.floor(s.w / n) || 1);
   $('shRows').value = Math.max(1, sheetRows(s) || Math.floor(s.h / n) || 1);
   drawSheetReadout();
@@ -2750,8 +2734,9 @@ function drawSheetReadout() {
   var wantC = Math.max(1, Math.round(parseFloat($('shCols').value) || 1));
   var wantR = Math.max(1, Math.round(parseFloat($('shRows').value) || 1));
   var nw = v.ox + wantC * (v.cw + v.gap) - v.gap, nh = v.oy + wantR * (v.ch + v.gap) - v.gap;
-  $('shGrowNote').textContent = nw === s.w && nh === s.h
-    ? 'That is the size it already is.'
+  var same = nw === s.w && nh === s.h;
+  $('bSheetGrow').disabled = same;
+  $('shGrowNote').textContent = same ? ''
     : 'Grow makes the canvas ' + nw + ' by ' + nh +
       (nw >= s.w && nh >= s.h ? ', clear pixels added at the right and the bottom.' : ', and cuts away what falls outside. One undo takes it back.');
 }
@@ -3236,9 +3221,8 @@ function drawBgSwatches() {
   var known = BG_CHOICES.some(function (c) { return c.id === cur; });
   $('bgCustom').value = cur === 'checker' ? '#131519' : cur;
   $('bgCustom').className = known ? '' : 'on';
-  $('bgHint').textContent = cur === 'checker'
-    ? 'Behind the sprite. Only a view: clear pixels stay clear in the file.'
-    : 'A flat backdrop. Only a view: clear pixels stay clear in the file.';
+  $('bgHint').textContent = '';
+  $('bgHint').style.display = 'none';
 }
 // ---------- the canvas's own colours, set in Settings ----------
 // the lines: a colour and how strongly it shows over the picture, in percent
@@ -3554,7 +3538,8 @@ function redraw() {
     drawPreview();
     $('checks').innerHTML = '<div class="hint">Large picture — live checks are loading…</div>';
     $('palette').innerHTML = '';
-    $('palHint').textContent = 'Large pictures skip the live palette until checks finish.';
+    $('palHint').textContent = 'Large picture: the palette is on its way.';
+    $('palHint').style.display = '';
     scheduleHeavyPanels();
     return;
   }
@@ -3950,10 +3935,8 @@ function drawPalette() {
     p.appendChild(d);
   });
   focusBack(p, fk);
-  $('palHint').textContent = s
-    ? (cols.length + ' in the palette. Click one to draw with it.' +
-      (cols.length > PAL_MAX ? ' Showing the ' + PAL_MAX + ' most used.' : ''))
-    : 'The palette fills up from the colours in the open sprite.';
+  $('palHint').textContent = s && cols.length > PAL_MAX ? 'The ' + PAL_MAX + ' most used of ' + cols.length + '.' : '';
+  $('palHint').style.display = $('palHint').textContent ? '' : 'none';
 }
 
 function bottomRowPainted(s, f) {
@@ -4354,7 +4337,18 @@ function drawChecks() {
   r.bad.forEach(function (t) { add('bad', '<b>Refused.</b> ' + t); });
   r.warn.forEach(function (t) { add('warn', t); });
   (r.note || []).forEach(function (t) { add('none', t); });
-  r.ok.forEach(function (t) { add('ok', t); });
+  // what passes folds to one line, so the problems are what you see
+  if (r.ok.length) {
+    var open = !!UI.passOpen, d = document.createElement('div');
+    d.className = 'chk pass'; d.setAttribute('role', 'button'); d.tabIndex = 0;
+    d.setAttribute('aria-expanded', open ? 'true' : 'false');
+    d.innerHTML = '<i></i><span></span>';
+    d.lastChild.textContent = r.ok.length + (r.ok.length === 1 ? ' check passes' : ' checks pass') + (open ? ' \u25b4' : ' \u25be');
+    d.onclick = function () { UI.passOpen = !open; saveUI(); drawChecks(); };
+    d.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); d.onclick(); } };
+    box.appendChild(d);
+    if (open) r.ok.forEach(function (t) { add('ok', t); });
+  }
   if (!box.children.length) box.innerHTML = '<div class="hint">Every rule is off. Nothing to say.</div>';
   drawRulesEdit();
   toolsFollow();
@@ -4365,7 +4359,7 @@ function drawLook(s, r) {
   if (!s || !r) { pill.style.display = 'none'; badge.style.display = 'none'; return; }
   var nb = r.bad.length, nw = r.warn.length;
   if (nb) { pill.textContent = nb + ' refused'; pill.className = 'pill bad'; pill.style.display = ''; }
-  else if (nw) { pill.textContent = nw + (nw === 1 ? ' warning flag' : ' warning flags'); pill.className = 'pill'; pill.style.display = ''; }
+  else if (nw) { pill.textContent = nw + (nw === 1 ? ' warning' : ' warnings'); pill.className = 'pill'; pill.style.display = ''; }
   else { pill.style.display = 'none'; }
   if (nb || nw) { badge.textContent = nb + nw; badge.className = nb ? 'bad' : ''; badge.style.display = ''; }
   else badge.style.display = 'none';
@@ -4453,10 +4447,10 @@ function drawPathBar() {
   $('pbPath').textContent = !here && asksWhere(s) ? '\u2192 no folder yet, Save will ask'
     : '\u2192 ' + folder + (names.length ? names.join(', ') : '');
   var tip = here
-    ? 'Saving writes here, then run npm run pack-art. Click to pick a different folder.'
+    ? 'Saving writes here. Click to pick a different folder.'
     : (UI.placeLabel
       ? 'Last time this was ' + UI.placeLabel + ', but this sprite is not linked to a folder now. Click to open it again.'
-      : 'Where saving will write, then run npm run pack-art. Click to pick a folder.');
+      : 'Where saving will write. Click to pick a folder.');
   var w = '';
   if (s) {
     var typed = String($('key').value || '');
@@ -5066,9 +5060,9 @@ function drawPreview() {
   });
   pctx.textAlign = 'left';
 
-  var note = scale + ' screen pixel' + (scale === 1 ? '' : 's') + ' to a drawn pixel \u2014 the size a player actually sees.';
-  if (mineFit < 1) note += ' Yours is too big for this strip at that size, so it is shrunk to fit.';
-  $('pvNote').textContent = note;
+  // only said when it is not the true size
+  $('pvNote').textContent = mineFit < 1 ? 'Yours is shrunk to fit this strip.' : '';
+  $('pvNote').style.display = mineFit < 1 ? '' : 'none';
 }
 // the reference list, in edit mode
 var refsEditing = false;
@@ -5633,10 +5627,10 @@ var forgetArmed = false, forgetTimer = null;
 function drawKept() {
   var t = $('keptText'), b = $('bForget'), n = $('keptNote');
   if (!S.store.on) {
-    n.textContent = 'nothing is being kept';
+    n.textContent = 'No backup';
     n.style.color = 'var(--warn)';
     // the reason carries words the browser chose, so it goes in as text like the others
-    t.innerHTML = '<span style="color:var(--warn)">Nothing is being saved.</span><br><span></span>';
+    t.innerHTML = '<span style="color:var(--warn)">No backup is being kept.</span><br><span></span>';
     t.lastChild.textContent = (S.store.why || '') + ' Export before you close the tab.';
     b.style.display = 'none';
     return;
@@ -5645,23 +5639,23 @@ function drawKept() {
   n.style.color = '';
   $('keepMineRow').style.display = S.store.stuck ? '' : 'none';
   if (S.store.stuck) {
-    n.textContent = 'nothing is being kept';
+    n.textContent = 'No backup';
     n.style.color = 'var(--warn)';
     t.innerHTML = '<span style="color:var(--warn)"></span>';
     t.firstChild.textContent = S.store.why;
   } else if (S.store.why) {
-    n.textContent = 'kept in this browser, mostly';
+    n.textContent = 'Backup incomplete';
     t.innerHTML = '<span style="color:var(--warn)"></span>';
     t.firstChild.textContent = S.store.why;   // it names sprites, so it goes in as text
   } else if (!S.sprites.length) {
-    n.textContent = 'kept in this browser \u00b7 nothing yet';
-    t.textContent = 'Nothing kept yet. Whatever you open or draw is kept here and comes back next time.';
+    n.textContent = 'Backup';
+    t.textContent = 'Nothing to back up yet. What you open comes back next time.';
   } else {
     var frames = S.sprites.reduce(function (a, s) { return a + s.frames.length; }, 0);
-    n.textContent = 'kept in this browser' + (S.store.at ? ' \u00b7 saved ' + when(S.store.at) : '');
-    t.textContent = S.sprites.length + (S.sprites.length === 1 ? ' sprite' : ' sprites') + ', ' + frames +
-      (frames === 1 ? ' frame' : ' frames') + ', ' + Math.max(1, Math.round(S.store.bytes / 1024)) + ' KB. ' +
-      (S.store.at ? 'Saved ' + when(S.store.at) + '.' : 'Saving.') + ' Undo history is not kept. Nothing is on disk until you save or export.';
+    n.textContent = 'Backup' + (S.store.at ? ' ' + when(S.store.at).replace(/^at /, '') : '');
+    t.textContent = 'A copy of what is open, so it comes back next time: ' + S.sprites.length + (S.sprites.length === 1 ? ' sprite' : ' sprites') + ', ' + frames +
+      (frames === 1 ? ' frame' : ' frames') + ', ' + Math.max(1, Math.round(S.store.bytes / 1024)) + ' KB, ' +
+      (S.store.at ? when(S.store.at) + '.' : 'being made.') + ' Undo history is not kept. Your files change only when you save.';
   }
   b.textContent = forgetArmed ? 'Really forget them?' : 'Forget all';
   b.className = forgetArmed ? 'danger' : '';
@@ -7540,9 +7534,8 @@ function exportAll(oneOnly, force) {
   idx.forEach(function (i) { chain = chain.then(function () { return saveFrame(s, i, names[i]); }); });
   chain.then(function () {
     if (counts) wroteDisk(s, sig, 'your Downloads folder');
-    say('Downloaded ' + idx.map(function (i) { return names[i]; }).join(', ') +
-      ' to your Downloads folder. Move ' + (idx.length > 1 ? 'them' : 'it') + ' into art-live/' + s.family + '/ and run npm run pack-art' +
-      (soft ? '. ' + soft + ' part see-through pixels were snapped on the way out' : ''), 'good');
+    say('Downloaded ' + (idx.length > 1 ? idx.length + ' files' : names[idx[0]]) + '. Move ' + (idx.length > 1 ? 'them' : 'it') + ' into art-live/' + s.family + '/, then run npm run pack-art.' +
+      (soft ? ' ' + soft + ' part see-through pixels were made solid.' : ''), 'good');
     scheduleSave();
     redraw();
   }, function (err) {
@@ -7613,6 +7606,15 @@ function saveOver(force) {
 }
 // somewhere Save can write without asking: a chosen folder, or files of these names
 function hasPlace(s) { return !!(s.dest && s.dest.handle) || canSaveOver(s); }
+// what a save says: the sprite, not every file and folder, which the pill's tip has. How to
+// get the art into the game is said once a session, and a sheet is reminded it ships split
+var packSaid = false;
+function savedWords(s, n) {
+  var w = 'Saved ' + s.key + (n > 1 ? ' (' + n + ' files).' : '.');
+  if (sheetOf(s)) w += ' It is a tilesheet: split it into sprites for the game to read it.';
+  else if (!packSaid) { packSaid = true; w += ' Run npm run pack-art to see it in the game.'; }
+  return w;
+}
 // writes one sprite where it goes and says how that went, as { ok, msg, tone }; the
 // checks are the caller's to make first
 function writeSprite(s) {
@@ -7635,10 +7637,9 @@ function writeSprite(s) {
         // a rename or a deleted frame leaves last save's files behind; say so, as Save over does
         var left = (s.destWrote || []).filter(function (n) { return names.indexOf(n) < 0; });
         s.destWrote = names.slice();
-        return { ok: true, tone: 'good', msg: 'Saved ' + names.join(', ') + ' into ' + s.dest.label +
-          (dsoft ? '. ' + dsoft + ' part see-through pixels were snapped on the way out' : '') +
-          (left.length ? '. ' + left.join(', ') + ' from the last save ' + (left.length > 1 ? 'are' : 'is') + ' still in there; delete ' + (left.length > 1 ? 'them yourself if they' : 'it yourself if it') + ' should go' : '') +
-          '. Run npm run pack-art' };
+        return { ok: true, tone: 'good', msg: savedWords(s, names.length) +
+          (dsoft ? ' ' + dsoft + ' part see-through pixels were made solid.' : '') +
+          (left.length ? ' ' + left.join(', ') + ' from the last save ' + (left.length > 1 ? 'are' : 'is') + ' still in the folder.' : '') };
       }, function () {
         s.disk = null;   // some of the files may be new and some old
         return { ok: false, tone: 'bad', msg: 'Could not write into ' + s.dest.label + '. The folder may have moved. Export still works.' };
@@ -7680,15 +7681,15 @@ function writeSprite(s) {
     var list = function (a) { return a.join(', '); };
     var bits = [];
     var realDir = inPlace.length && inPlace[0].h.dir ? inPlace[0].h.dir : null;
-    if (wrote.length) bits.push('Saved over ' + list(wrote) + (realDir ? ' in ' + realDir : ' in place'));
+    if (wrote.length) bits.push(savedWords(s, wrote.length).replace(/\.$/, ''));
     if (fresh.length) bits.push(list(fresh.map(function (p) { return p.name; })) + (fresh.length > 1 ? ' are new frames' : ' is a new frame') + ' with no file yet, downloaded instead');
     if (blocked.length) bits.push('The browser held back ' + list(blocked) + '. It asks once per file: press Save over again');
     if (failed.length) bits.push('Could not write ' + list(failed) + '. The file may have moved. Export still works');
     var stale = (s.handles || []).filter(function (h) { return h && names.indexOf(h.name) < 0; }).map(function (h) { return h.name; });
     if (wrote.length && stale.length) bits.push(list(stale) + ' on disk ' + (stale.length > 1 ? 'are' : 'is') + ' not a frame of this sprite any more. Delete ' + (stale.length > 1 ? 'them yourself if they' : 'it yourself if it') + ' should go');
     var ok = !!wrote.length && !blocked.length && !failed.length;
-    if (ok) bits.push('Run npm run pack-art' + (soft ? '. ' + soft + ' part see-through pixels were snapped on the way out' : ''));
-    return { ok: ok, tone: ok ? 'good' : 'bad', msg: bits.join('. ') };
+    if (ok && soft) bits.push(soft + ' part see-through pixels were made solid');
+    return { ok: ok, tone: ok ? 'good' : 'bad', msg: bits.join('. ') + (bits.length ? '.' : '') };
   });
 }
 // ---------- Save all: every sprite that is not saved, each where its own Save would go ----------
@@ -7727,7 +7728,8 @@ function saveAll() {
   });
   chain.then(function () {
     savingAll = false;
-    var msg = saved.length ? 'Saved ' + saved.length + (saved.length === 1 ? ' sprite: ' : ' sprites: ') + someOf(saved) + '. Run npm run pack-art.' : '';
+    var msg = saved.length ? 'Saved ' + saved.length + (saved.length === 1 ? ' sprite: ' : ' sprites: ') + someOf(saved) + '.' : '';
+    if (saved.length && !packSaid) { packSaid = true; msg += ' Run npm run pack-art to see them in the game.'; }
     if (failed.length) msg += (msg ? ' ' : '') + 'Could not write ' + someOf(failed) + '. Open ' + (failed.length === 1 ? 'it' : 'each') + ' and press Save to see why.';
     var left = leftWords(nowhere, refused, outside, twin);
     say(msg + (left ? ' ' + left : ''), failed.length || left ? 'bad' : 'good');
@@ -8462,8 +8464,7 @@ function plSaveHist() {
   }
   plHistKept = keep.length;
   plHistWhy = plHistKept < plHist.length
-    ? plHist.length + ' made. The newest ' + plHistKept + ' are kept in this browser for next time; the older ' +
-      (plHist.length - plHistKept === 1 ? 'one lasts' : 'ones last') + ' until this tab closes. Save all writes every one to a folder.'
+    ? plHist.length + ' made \u00b7 the newest ' + plHistKept + ' are kept for next time'
     : '';
   drawPlHist();
 }
@@ -8520,7 +8521,7 @@ function drawPlHist() {
   box.innerHTML = '';
   plHist.forEach(function (rec) { box.appendChild(plThumb(rec)); });
   $('plHistNote').textContent = plHistWhy ||
-    (plHist.length ? plHist.length + ' kept. Click any to open it.' : 'Nothing yet. What you generate is kept here, the newest ' + PL_KEEP_N + ' of it for next time.');
+    (plHist.length ? plHist.length + ' kept \u00b7 click one to open it' : '');
 }
 function plGenerate() {
   var key = $('plKey').value.trim();

@@ -31,7 +31,7 @@ The canvas is the whole window. Everything else floats over it: the top bar with
 sprite's folder and name, a Sprites panel and a Tools panel down the left, a frames dock
 along the bottom, and one tabbed inspector on the right — **Preview** and **Checks**,
 with the colour and palette in the Tools panel. The path after the name says where saving will write; click it to pick a
-different folder. When a sprite has warning flags, an amber pill in the top bar counts
+different folder. When a sprite has warnings, an amber pill in the top bar counts
 them, and turns red when the packer would refuse it; either one jumps to the Checks
 tab. **+** in the Sprites panel opens PNGs or starts a blank sprite, and the small ×
 beside a sprite closes it (twice, on purpose).
@@ -170,8 +170,9 @@ tool, and this one has the game's rules built into it.
 ## Your work is kept
 
 Everything open is written into this browser after every change, and comes back the next
-time you open the page. The bottom left corner always says what is being held, how big it
-is and when it was last written, and clears the lot in two presses.
+time you open the page. **Backup**, at the bottom left, says when it was last written;
+click it for how much is held, and to clear the lot in two presses. A backup is not a save:
+your files change only when you save.
 
 Two things it does not keep:
 
@@ -318,8 +319,10 @@ and a ×, and a box to write a rule of your own. A rule you write is listed in t
 as a reminder — the editor cannot judge free text — until someone wires it to a check
 in `index.html`. **Back to Eldermyr's rules** puts everything back.
 
-Above the list, one master checkbox — **Hold me to this game's rules while I draw** —
-governs the three rules that change what leaves in a file: solid pixels, the colour
+Problems come first; the checks that pass fold into one line, such as *4 checks pass*,
+which opens to list them.
+
+Above the list, the **Game rules** switch governs the three rules that change what leaves in a file: solid pixels, the colour
 ceiling and squareness. Untick it and the editor stops refusing soft pixels, extra
 colours and non-square pictures — what you paint, part see-through pixels included, is
 exactly what exports. For Eldermyr art leave it on, because the packer itself still
@@ -428,8 +431,8 @@ drag with the middle mouse button.
 **Image ▾** in the Tools panel — and, in the Mac app, the buttons in the title bar and
 the Image menu — works on every frame at once, as one undo step:
 
-- **Canvas size…** grows, shrinks or scales the picture, three ways. *By edge* adds pixels
-  to a side with a positive number and takes them away with a negative one. *To a size*
+- **Canvas size…** grows, shrinks or scales the picture, three ways. *Edges* adds pixels
+  to a side with a positive number and takes them away with a negative one. *Size*
   takes a width and height, with an anchor for which part of the picture stays put (feet
   on the ground, centred, out of the box). *Scale* makes it smaller or bigger, ¼× to 4× at
   a press or any factor you type, and applies to the picture and the canvas, the canvas
@@ -441,7 +444,7 @@ the Image menu — works on every frame at once, as one undo step:
 - **Trim to the pixels** cuts it down to what is painted, so the bottom row is the feet.
   A tilesheet trims to the painted cells instead, so no tile is cut in half.
 - **Flip** left–right or top–bottom, and **rotate** a quarter turn clockwise.
-- **Colours…** changes colours three ways. *Swap one colour* turns every pixel of one
+- **Colours…** changes colours three ways. *Swap* turns every pixel of one
   colour into another. *Tint* turns every colour towards one you pick and keeps each
   colour's light and dark, so the shading survives a red imp going blue. *Shift* moves them
   round the colour wheel, or makes them stronger, weaker, lighter or darker. It works on
