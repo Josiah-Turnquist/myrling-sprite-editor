@@ -46,6 +46,8 @@ import re
 import subprocess
 import sys
 
+import build
+
 # The public half of the update key, the same one the Mac app checks signatures
 # against. Signing with anything else would produce a manifest no installed copy
 # would accept, so we compare and refuse rather than publish a dud.
@@ -239,6 +241,11 @@ def main():
 
     with open(INDEX, "rb") as f:
         page = f.read()
+
+    # index.html is built. Published out of step with src/, the next build would quietly
+    # take back whatever was different.
+    if page.decode("utf-8") != build.build():
+        die("index.html is not what src/ makes. Edit src/, then run make site.")
 
     found = META.search(page)
     if not found:

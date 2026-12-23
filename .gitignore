@@ -25,3 +25,4 @@ mac/AppIcon.iconset/
 *update-key*.b64
 *.p12
 *.p8
+__pycache__/

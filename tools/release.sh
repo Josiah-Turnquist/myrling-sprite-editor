@@ -58,6 +58,9 @@ fi
 # after the plist has been rewritten.
 python3 tools/publish.py --check >/dev/null
 
+# Nothing goes out that fails its tests.
+make test
+
 BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' mac/Info.plist)
 BUILD=$((BUILD + 1))
 

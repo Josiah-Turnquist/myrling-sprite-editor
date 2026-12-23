@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<!-- Built from src/ by `make build`. Change it there; the next build writes over this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="myrling-version" content="{{version}}">
+<title>Myrling</title>
+<script>
+// If the page froze last time, open with #forget on the URL (or add it now) and
+// reload. This runs before anything else so the kept copy is gone before decode.
+if (location.hash === '#forget') {
+  try { localStorage.removeItem('eldermyr-sprite-editor-v1'); } catch (e) { /* nothing to do */ }
+}
+</script>
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAxElEQVR42mNgQANCIlL/kbG4lAJejK6ekH4GQmDAHECsAZQ6AKdDBswB5Bqw5UEdCibXA0PPATAL0aMAl0MGvwPITWTdhwJQMLmJdOg4wK9KG4zRLUbHMHXDxwHoFsMSG7EOGboOINdiUh0y8A7AJYHuABEJfjDGZREuefRESXRJOOqAQecAcvHwdQBMnlh1g9cBpBbF1CqAyK4L6O4A9ChBNxjdoTRvD1DdATBAbwdg9IwG3AG4HEJuxwWXfoK9Y3o7AACpqVpHc9cEDgAAAABJRU5ErkJggg==">
+<style>
+{{style.css}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="canvasHost" style="display:none">
+    <canvas id="cv"></canvas>
+    <div id="canvasWrap"><div id="canvasSizer"></div></div>
+  </div>
+
+  <div id="empty">
+    <div>
+      <b>Nothing open</b>
+      Drop PNGs, a folder or a zip here, or press +.
+    </div>
+  </div>
+
+  <div id="topbar" class="panel">
+    <div class="logo"></div><span class="name">Myrling</span>
+    <div class="sep"></div>
+    <input id="family" type="text" list="families" value="creatures" title="The folder under art-live. creatures for an enemy.">
+    <datalist id="families">
+      <option value="creatures"></option><option value="bosses"></option><option value="items"></option>
+      <option value="hero"></option><option value="steeds"></option><option value="gates"></option>
+      <option value="stairs"></option><option value="terrain"></option><option value="projectiles"></option>
+    </datalist>
+    <span class="dim">/</span>
+    <input id="key" type="text" placeholder="treeent" title="The sprite's name. Files are name-0.png, name-1.png">
+    <span id="dimNote" class="dim" style="font:11px var(--mono); flex:none"></span>
+    <span id="savePill" class="pill" style="display:none"></span>
+    <span id="pbPath" class="pick" role="button" tabindex="0" title="Where saving writes. Click to pick a different folder.">art-live/creatures/</span>
+    <div style="flex:1"></div>
+    <span id="lookPill" class="pill" role="button" tabindex="0" style="display:none"></span>
+    <button id="bForce" class="danger" style="display:none">Export anyway</button>
+    <button id="bGen" title="Generate sprites with PixelLab. Every generation is kept.">Generate&hellip;</button>
+    <button id="bExport" title="Download every frame as PNG files">Export</button>
+    <button id="bSaveAll" style="display:none" title="Save every sprite that is not saved, each where its own Save goes (Shift+Cmd+S)">Save all</button>
+    <button id="bSave" class="primary" style="display:none"
+            title="Write every frame back over the files it was opened from. No moving files about after.">Save over</button>
+    <button id="bSettings" class="icon" title="Settings: the keys, yours to change. Cmd+, opens this too."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </div>
+
+  <div id="alphabar">
+    <span id="alphaText"></span>
+    <button id="bSnap">Snap them</button>
+    <button id="bDismiss" class="quiet">Leave for now</button>
+  </div>
+
+  <div id="leftcol">
+    <div id="spritesPanel" class="panel">
+      <div class="ph"><span class="lab">Sprites</span>
+        <span id="unsavedN" role="button" tabindex="0" style="display:none"></span>
+        <button id="bAdd" class="quiet icon" title="Open PNGs, or start a new sprite">+</button></div>
+      <div id="addMenu">
+        <button id="bOpen" title="PNGs or a zip of them"><svg viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.5A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg>Open&hellip;</button>
+        <button id="bOpenDir"><svg viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.5A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg>Open folder&hellip;</button>
+        <button id="bAiOpen" title="Big pictures of pixel art, as AI makes them: finds the real pixels, takes the backdrop off and shrinks them to sprite size"><svg viewBox="0 0 24 24"><path d="M3 21l11-11M14 4v3M14 13v3M10 8.5H7M21 8.5h-3M17 5l-1.5 1.5M17 12l-1.5-1.5"/></svg>Clean up AI art&hellip;</button>
+        <div class="row" style="gap:6px; flex-wrap:nowrap">
+          <button id="bNew" style="flex:1"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Empty sprite</button>
+          <input id="newSize" type="number" min="4" max="1024" value="16" title="Size in pixels, square">
+          <span class="dim" style="font-size:11px">px</span>
+        </div>
+        <button id="bNewSheet"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>Tilesheet&hellip;</button>
+        <div class="hint">Or drop files anywhere.</div>
+      </div>
+      <div id="stripList"></div>
+    </div>
+    <div id="toolsPanel" class="panel">
+      <div class="ph grab" id="toolsHead" title="Drag to move this panel anywhere. Double click puts it back.">
+        <span class="lab">Tools</span>
+        <span>
+          <button id="bToolsDock" class="quiet icon" title="Put the panel back in the column" style="display:none"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/><path d="M19 5v14"/></svg></button>
+          <button id="bToolsFold" class="quiet icon" title="Fold the panel to its title"><svg viewBox="0 0 24 24"><path id="foldPath" d="M6 9l6 6 6-6"/></svg></button>
+        </span>
+      </div>
+      <div id="tools"></div>
+      <div id="shapeRow" style="display:none; gap:4px; padding:4px 6px 0">
+        <button id="bShapeOutline">Outline</button>
+        <button id="bShapeFill">Filled</button>
+      </div>
+      <div id="sprayRow" style="display:none">
+        <div class="srow"><span class="hint">Size</span>
+          <input id="sprayR" type="range" min="1" max="16" value="3">
+          <span class="mono dim" id="sprayRN">3</span></div>
+        <div class="srow"><span class="hint">Flow</span>
+          <input id="sprayD" type="range" min="1" max="30" value="5">
+          <span class="mono dim" id="sprayDN">5</span></div>
+      </div>
+      <div id="mirrorRow">
+        <span class="hint" style="font-size:11px">Mirror</span>
+        <div class="seg" id="mirrorSeg"></div>
+      </div>
+      <div id="sheetRow" style="display:none; gap:4px; padding:6px 6px 0">
+        <button id="bSheet" title="Rule this image as a grid of tiles, and work one cell at a time">Tilesheet grid&hellip;</button>
+        <button id="bClipCell" style="display:none">In cell</button>
+      </div>
+      <div class="div"></div>
+      <div class="acts">
+        <button id="bUndo" class="quiet" title="Undo, Cmd+Z">&#8630;</button>
+        <button id="bRedo" class="quiet" title="Redo, Shift+Z">&#8631;</button>
+        <button id="bFlip" class="quiet" title="Mirror left to right. Creatures are drawn facing right.">&#8651;</button>
+        <button id="bImage" class="quiet" title="Resize, scale, crop, trim, flip, rotate, change colours" style="font-size:12px">Image &#9662;</button>
+      </div>
+      <div id="imgMenu">
+        <button data-act="size">Canvas size&hellip;</button>
+        <button data-act="crop">Crop to selection</button>
+        <button data-act="trim">Trim to the pixels</button>
+        <button data-act="flipH">Flip left &harr; right</button>
+        <button data-act="flipV">Flip top &harr; bottom</button>
+        <button data-act="rotate">Rotate 90&deg; clockwise</button>
+        <button data-act="colours">Colours&hellip;</button>
+      </div>
+      <div class="div"></div>
+      <div class="lab" style="padding:2px 6px 4px">Colour</div>
+      <div class="crow">
+        <input id="pick" type="color" value="#8bc250">
+        <input id="hex" type="text" value="#8bc250">
+      </div>
+      <div class="crow">
+        <span class="hint" style="font-size:11px">Opacity</span>
+        <input id="alpha" type="range" min="5" max="100" value="100" style="flex:1; min-width:0"
+               title="Paint blends with what is underneath. Over a colour the pixel stays solid.">
+        <span id="alphaPct">100%</span>
+      </div>
+      <div class="crow"><div id="palette"></div></div>
+      <div class="crow hint" id="palHint" style="padding-top:0"></div>
+      <div class="crow" style="padding-top:6px">
+        <span class="hint" style="font-size:11px" title="What shows behind the sprite while you draw. Only a view: clear pixels stay clear in the file">Canvas</span>
+        <span class="bgs" id="canvasBgs"></span>
+        <input id="bgCustom" type="color" value="#131519" title="Any colour behind the sprite">
+      </div>
+      <div class="crow hint" id="bgHint" style="padding-top:0"></div>
+    </div>
+  </div>
+
+  <div id="stagebar" class="panel">
+    <div id="frames" title="Drop PNGs here to add them as frames"></div>
+    <div id="frameActs"></div>
+    <div class="sep"></div>
+    <button id="bPlay" title="Run the frames at game size. Space does this too.">&#9654; Play</button>
+    <button id="bOnion" class="on" title="Show the frame before this one, faintly">Onion</button>
+    <div class="sep"></div>
+    <button id="zOut" class="z" title="Zoom out">&#8722;</button>
+    <button id="zoomLabel" title="Fit (0)">16x</button>
+    <button id="zIn" class="z" title="Zoom in">+</button>
+    <button id="bGrid" class="on">Grid</button>
+    <button id="bGuides" class="on" title="Centre lines across and down the middle">Guides</button>
+  </div>
+
+  <div id="side" class="panel">
+    <div id="tabs">
+      <button id="tabGame" class="on">Preview</button>
+      <button id="tabChecks">Checks <span id="warnBadge"></span></button>
+    </div>
+
+    <div id="paneGame" class="pane on">
+      <div class="sec" style="display:flex; align-items:center; gap:8px; padding-top:12px">
+        <div class="seg" id="pvModes">
+          <button data-mode="cast">Creatures</button>
+          <button data-mode="tile">Tiles</button>
+          <button data-mode="board" style="display:none">Board</button>
+        </div>
+        <div style="flex:1"></div>
+        <button id="bPlay2" style="padding:3px 10px; font-size:11px">&#9654; Play</button>
+      </div>
+      <div class="sec" id="castRow" style="display:flex; align-items:center">
+        <span class="hint" style="font-size:11px"><span id="bEditRefs" class="lnk" role="button" tabindex="0">Edit references</span></span>
+      </div>
+      <div class="sec" id="tileRow" style="display:none; align-items:center; gap:8px; flex-wrap:wrap">
+        <span class="hint" style="font-size:11px">Repeat every</span>
+        <input id="tilePitch" type="number" min="1" max="1024" style="width:54px">
+        <span class="hint" style="font-size:11px">px</span>
+        <button id="bTileOffset" title="Shift the field half a tile, so the joins land in the middle where you can see them">Offset</button>
+        <button id="bRowVariants" style="display:none" title="Scatter every painted cell of this row the way the game scatters variants">Row variants</button>
+        <button id="bSeams" title="Mark the joins where two tiles do not line up">Seams</button>
+        <div id="cellPick" style="display:none; align-items:center; gap:8px; flex:1 0 100%; flex-wrap:wrap">
+          <canvas id="cellMap" title="Click a cell to work on it"></canvas>
+          <span class="hint mono" id="cellNote" style="font-size:10px"></span>
+        </div>
+        <span class="hint" id="tileNote" style="font-size:10px; flex:1 0 100%"></span>
+      </div>
+      <div class="sec" id="boardRow" style="display:none; align-items:center; gap:8px; flex-wrap:wrap">
+        <button id="bBoardClear">Clear</button>
+        <button id="bBoardFill" title="Scatter this row&#8217;s painted cells over the board">Fill from row</button>
+        <button id="bBoardSeams" title="Mark the joins where two tiles do not line up">Seams</button>
+        <span class="chip mono" id="boardSize" role="button" tabindex="0" title="How big the board is. Click to change.">10 &#215; 6</span>
+        <span class="hint" id="boardNote" style="font-size:10px; flex:1 0 100%">Drag to lay the cell down. Right-click or hold Alt to lift it, Shift-click to pick one up.</span>
+      </div>
+      <div class="sec tight"><canvas id="preview" height="150" title="Click a creature or the ground to swap it"></canvas></div>
+      <div class="sec winrow">
+        <span class="hint" style="font-size:11px" title="Screen pixels to one drawn pixel: the size a player sees. The game runs at 2 to 4">Window</span>
+        <div class="seg" id="scales"></div>
+        <span id="fpsChip" class="chip mono" role="button" tabindex="0" title="How fast Play runs. Click to change.">6 / s</span>
+        <div id="speedPop" class="panel">
+          <div class="lab" style="margin-bottom:6px">Speed</div>
+          <input id="fps" type="range" min="1" max="20" value="6">
+          <div id="fpsLabel" class="hint" style="margin-top:4px; color:var(--text)">6 frames a second</div>
+          <div class="hint" style="margin-top:4px">Eldermyr walks its creatures at 6. Space plays and stops.</div>
+        </div>
+      </div>
+      <div class="sec" id="rimRow" style="display:flex; align-items:center; gap:10px; min-height:24px">
+        <span class="hint" style="font-size:11px">Outline</span>
+        <label class="hint" id="rimMine" style="font-size:11px; display:flex; align-items:center; gap:4px; cursor:pointer" title="Show an outline around your sprite in this preview. It is not added to the art."><input type="checkbox" id="rimOn" style="margin:0"> Yours</label>
+        <label class="hint" id="rimRefs" style="font-size:11px; display:flex; align-items:center; gap:4px; cursor:pointer" title="Show the same outline around the other creatures on the strip"><input type="checkbox" id="rimOthers" style="margin:0"> Others</label>
+        <span class="lookset" id="rimSet" style="flex:1; display:none">
+          <input type="color" id="rimInk" title="Outline colour" aria-label="Outline colour">
+          <input type="range" id="rimPx" min="1" max="8" step="1" title="How thick the outline is, in screen pixels" aria-label="Outline thickness">
+          <span class="mono" id="rimPxN"></span>
+        </span>
+      </div>
+      <div class="sec" style="display:flex; align-items:center; gap:8px">
+        <span class="hint" style="font-size:11px">Ground</span>
+        <span class="bgs" id="bgs"></span>
+        <button id="bPaintGround" style="margin-left:auto; padding:3px 10px; font-size:11px" title="Pick terrain tiles and paint them onto the ground">Edit</button>
+      </div>
+      <div class="sec" id="groundEdit" style="display:none">
+        <div id="groundTiles"></div>
+        <div class="addrow" style="margin-top:6px">
+          <button id="bGroundFill" title="Cover the whole ground with the chosen tile">Fill</button>
+          <button id="bGroundUndo">Undo</button>
+          <button id="bGroundClear" title="Take off every tile you painted">Clear</button>
+          <button id="bGroundAdd" style="margin-left:auto" title="Add tiles or a tilesheet from PNG files">Add PNGs&hellip;</button>
+        </div>
+        <div class="hint" style="margin-top:6px">Pick a tile, then drag on the preview to paint. Right drag erases.</div>
+      </div>
+      <div class="sec hint" id="pvNote"></div>
+      <div class="sec" id="refsEdit" style="display:none">
+        <div class="listbox" id="refsList"></div>
+        <div class="addrow" style="margin-top:6px">
+          <input id="refDraft" type="text" list="openSprites" placeholder="Name an open sprite&hellip;">
+          <datalist id="openSprites"></datalist>
+          <button id="bAddRef">Add</button>
+          <button id="bRefPng" title="Pick a PNG file as a reference">PNG&hellip;</button>
+          <button id="bGround" title="Use your own tiles for the ground">Ground&hellip;</button>
+        </div>
+        <div class="hint" style="margin-top:6px">The number is how big it stands; 1 is the same pixel size as yours. Add an open sprite by name, or pick a PNG.</div>
+      </div>
+      <div style="height:14px"></div>
+    </div>
+
+    <div id="paneChecks" class="pane">
+      <div class="sec" style="display:flex; align-items:center; justify-content:space-between; padding-top:12px">
+        <label class="hint" style="font-size:11px; display:flex; align-items:center; gap:6px; cursor:pointer" title="On: paint lands solid, and a sprite the packer would refuse is not saved without asking. Off: anything goes."><input type="checkbox" id="rulesBox" checked style="margin:0"> Game rules</label>
+        <span id="bEditRules" class="lnk" role="button" tabindex="0">Edit rules</span>
+      </div>
+      <div class="sec tight" id="checks"></div>
+      <div class="sec tight" id="rulesEdit" style="display:none">
+        <div class="listbox" id="rulesList"></div>
+        <div class="addrow" style="margin-top:6px">
+          <input id="ruleDraft" type="text" placeholder="New rule&hellip;">
+          <button id="bAddRule">Add</button>
+        </div>
+        <div class="hint" style="margin-top:6px">A rule you add is a reminder until a check is written for it.</div>
+        <div class="row" style="margin-top:8px"><button id="bRulesReset" style="width:100%">Back to Eldermyr&#8217;s rules</button></div>
+      </div>
+      <div style="height:14px"></div>
+    </div>
+  </div>
+
+  <div id="snapHint"></div>
+  <div id="gripL" class="grip" title="Drag to make the sprites and tools panels wider or narrower. Double click puts it back."></div>
+  <div id="gripR" class="grip" title="Drag to make the inspector wider or narrower. Double click puts it back."></div>
+  <div id="keptNote" role="button" tabindex="0" title="Myrling's own copy of what is open, apart from your files. Click for details.">Backup</div>
+  <div id="keptPop" class="panel">
+    <div id="keptText"></div>
+    <div class="row" style="margin-top:8px"><button id="bForget" style="width:100%">Forget all</button></div>
+    <div class="row" id="keepMineRow" style="display:none"><button id="bKeepMine" style="width:100%" title="Write what is open now over the copy this version cannot read. That copy is gone after this.">Keep mine instead</button></div>
+  </div>
+  <div id="sizeNote" title="Where the pointer is, in pixels"><span id="posLabel">&mdash;</span></div>
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <!-- shells for ids the engine still speaks to but the redesign has no place for -->
+  <div class="ghost"><span id="framesHd"></span><span id="selHint"></span><span id="pbCmd"></span><span id="pbWarn"></span>
+    <button id="pbCopyPath"></button><button id="pbCopyCmd"></button><button id="pbChange"></button>
+    <button id="bExport1"></button><button id="bClose"></button></div>
+</div>
+
+<div id="ctxMenu" class="panel"></div>
+<div id="drop">Drop PNGs, folders or a zip to open them</div>
+<div id="settings">
+  <div class="box">
+    <div class="mhd">Settings<button id="bSettingsClose">Done</button></div>
+    <div class="pad hint">
+      <div class="lab" style="margin-bottom:8px">Canvas colours</div>
+      <div id="lookRows"></div>
+      <div class="row" style="margin:10px 0 14px"><button id="bLookReset" style="width:100%">Back to the usual colours</button></div>
+      <div class="lab" style="margin-bottom:8px">Keys</div>
+      <div style="margin-bottom:6px">Click a key to change it.</div>
+      <div id="keyRows" class="mono"></div>
+      <div class="keytab mono">
+        <b>Cmd Z</b><span>undo</span><b>Shift Z</b><span>redo</span>
+        <b>Cmd C X V</b><span>copy, cut, paste</span><b>Cmd S</b><span>save</span>
+        <b>Shift Cmd S</b><span>save all</span><b>&minus; + &middot; wheel</b><span>zoom</span>
+        <b>0</b><span>fit</span><b>Shift wheel</b><span>move about</span>
+        <b>Space</b><span>play</span><b>Arrows</b><span>nudge box or picture</span>
+        <b>Delete</b><span>clear the box</span><b>Esc</b><span>drop the box</span>
+        <b>[ ]</b><span>cell before, after</span><b>Shift [ ]</b><span>select that cell</span>
+        <b>Right drag</b><span>rub out</span><b>Middle drag</b><span>move about</span>
+        <b>Square + Shift</b><span>true square</span><b>Square + Alt</b><span>outline &harr; filled</span>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="bKeysReset" style="width:100%">Back to the usual keys</button></div>
+    </div>
+  </div>
+</div>
+<div id="sizeModal">
+  <div class="box">
+    <div class="mhd">Canvas size<button id="bSizeClose">Cancel</button></div>
+    <div class="pad">
+      <div class="hint" id="szNow" style="margin:0 0 8px"></div>
+
+      <label class="master"><input type="radio" name="szMode" value="edge" checked>
+        <span title="A positive number adds pixels on that side, a negative one takes them away"><b>Edges</b></span></label>
+      <div class="szgrid" id="szEdge">
+        <span class="hint">Top</span><input id="szT" type="number" value="0">
+        <span class="hint">Bottom</span><input id="szB" type="number" value="0">
+        <span class="hint">Left</span><input id="szL" type="number" value="0">
+        <span class="hint">Right</span><input id="szR" type="number" value="0">
+      </div>
+
+      <label class="master"><input type="radio" name="szMode" value="size">
+        <span title="The pixels stay the size they are; the anchor says which part stays put"><b>Size</b></span></label>
+      <div class="row" id="szSizeRow" style="margin:2px 0 6px 22px; align-items:center">
+        <input id="szW" type="number" min="1" max="4096" style="width:64px"> <span class="dim">&times;</span>
+        <input id="szH" type="number" min="1" max="4096" style="width:64px">
+        <label class="hint" style="display:flex; align-items:center; gap:4px; margin-left:6px"><input type="checkbox" id="szSquare" checked> keep square</label>
+      </div>
+
+      <label class="master"><input type="radio" name="szMode" value="scale">
+        <span title="Smaller or bigger, pixels crisp. Halves and whole multiples come out cleanest"><b>Scale</b></span></label>
+      <div class="row" id="szScaleRow" style="margin:2px 0 6px 22px; align-items:center">
+        <div class="seg" id="szQuick" style="flex-basis:100%; margin-bottom:6px"></div>
+        <span class="hint">by</span>
+        <input id="szF" type="number" min="0.25" max="64" step="0.25" value="2" style="width:64px">
+        <span class="hint">&times;, on</span>
+        <select id="szWhat">
+          <option value="both">the picture and the canvas</option>
+          <option value="canvas">the canvas only, picture stays</option>
+          <option value="image">the picture only, canvas stays</option>
+        </select>
+      </div>
+
+      <div class="row" id="szAnchorRow" style="margin:6px 0 4px; align-items:center; gap:10px">
+        <span class="hint" style="font-size:11px">Stays put</span>
+        <div id="szAnchor" title="Which part of the picture stays where it is"></div>
+        <span class="hint" id="szAnchorNote"></span>
+      </div>
+
+      <div class="hint" id="szBecomes" style="margin:8px 0 4px; color:var(--text)"></div>
+      <div class="row" style="margin-top:10px"><button id="bSizeGo" class="primary" style="width:100%">Apply</button></div>
+    </div>
+  </div>
+</div>
+<div id="sheetModal">
+  <div class="box">
+    <div class="mhd">Tilesheet grid<button id="bSheetClose">Cancel</button></div>
+    <div class="pad">
+      <div class="hint" id="shNow" style="margin:0 0 8px"></div>
+      <div class="shgrid">
+        <span class="hint">Cell width</span><input id="shCW" type="number" min="1" max="4096" value="16">
+        <span class="hint">Cell height</span><input id="shCH" type="number" min="1" max="4096" value="16">
+        <span class="hint">Margin x</span><input id="shOX" type="number" min="0" max="4096" value="0">
+        <span class="hint">Margin y</span><input id="shOY" type="number" min="0" max="4096" value="0">
+        <span class="hint">Gap</span><input id="shGap" type="number" min="0" max="4096" value="0">
+      </div>
+      <div class="hint" id="shReadout" style="margin:8px 0 4px; color:var(--text)"></div>
+      <div class="rule"></div>
+      <div class="row" style="margin:8px 0 2px; align-items:center; gap:6px">
+        <span class="hint">Grow to fit</span>
+        <input id="shCols" type="number" min="1" max="512" value="1" style="width:56px">
+        <span class="dim">&times;</span>
+        <input id="shRows" type="number" min="1" max="512" style="width:56px" value="1">
+        <span class="hint">cells</span>
+        <button id="bSheetGrow">Grow</button>
+      </div>
+      <div class="hint" id="shGrowNote"></div>
+      <div class="row" style="margin-top:10px; gap:6px">
+        <button id="bSheetClear" style="flex:1">Clear grid</button>
+        <button id="bSheetGo" class="primary" style="flex:2">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="splitModal">
+  <div class="box">
+    <div class="mhd">Split sheet into sprites<button id="bSplitClose">Cancel</button></div>
+    <div class="pad">
+      <div class="hint" id="spNow" style="margin:0 0 8px"></div>
+      <label class="master"><input type="radio" name="spHow" value="rows" checked>
+        <span title="A row is one terrain type and its variants: each row becomes a sprite, its cells the frames"><b>One sprite per row</b> <span class="dim">&middot; cells become frames</span></span></label>
+      <label class="master"><input type="radio" name="spHow" value="cells">
+        <span title="For a sheet of unrelated tiles"><b>One sprite per cell</b></span></label>
+      <div class="hint" id="spNote" style="margin:8px 0 4px; color:var(--text)"></div>
+      <div class="row" style="margin-top:10px"><button id="bSplitGo" class="primary" style="width:100%">Split</button></div>
+    </div>
+  </div>
+</div>
+<div id="colModal">
+  <div class="box" role="dialog" aria-label="Change colours">
+    <div class="mhd">Change colours<button id="bColClose">Cancel</button></div>
+    <div class="pad">
+      <label class="master"><input type="radio" name="coMode" value="swap" checked>
+        <span title="Every pixel of one colour becomes another, and nothing else changes"><b>Swap</b></span></label>
+      <div class="coset" id="coSwap">
+        <div class="hint" style="font-size:11px">From</div>
+        <div id="coFrom"></div>
+        <div class="row"><span class="hint" style="font-size:11px">To</span>
+          <input id="coTo" type="color" style="width:34px; height:22px; padding:1px">
+          <input id="coToHex" type="text" style="width:76px" aria-label="New colour as hex"></div>
+      </div>
+      <label class="master"><input type="radio" name="coMode" value="tint">
+        <span title="Every colour turns towards one, keeping its light and dark, so the shading stays"><b>Tint</b></span></label>
+      <div class="cogrid" id="coTint">
+        <span class="hint">Colour</span><input id="coTintC" type="color" value="#4a7bd0"><span></span>
+        <span class="hint">Strength</span><input id="coTintK" type="range" min="0" max="100" value="100"><span class="mono" id="coTintKN"></span>
+      </div>
+      <label class="master"><input type="radio" name="coMode" value="shift">
+        <span title="Move every colour round the colour wheel, or make them stronger, weaker, lighter or darker"><b>Shift</b></span></label>
+      <div class="cogrid" id="coShift">
+        <span class="hint">Hue</span><input id="coH" type="range" min="-180" max="180" value="0"><span class="mono" id="coHN"></span>
+        <span class="hint">Strength</span><input id="coS" type="range" min="-100" max="100" value="0"><span class="mono" id="coSN"></span>
+        <span class="hint">Light</span><input id="coL" type="range" min="-100" max="100" value="0"><span class="mono" id="coLN"></span>
+      </div>
+      <div class="row" style="margin:8px 0 4px"><span class="hint" style="font-size:11px">Change</span>
+        <select id="coScope"></select></div>
+      <label class="hint" id="coSelRow" style="display:flex; align-items:center; gap:6px; margin:2px 0 4px"><input type="checkbox" id="coSel" style="margin:0"> Only inside the selected box</label>
+      <div class="hint" id="coSays" style="margin:6px 0 4px; color:var(--text)"></div>
+      <div class="row" style="margin-top:10px"><button id="bColGo" class="primary" style="width:100%">Apply</button></div>
+    </div>
+  </div>
+</div>
+<div id="importModal">
+  <div class="box" role="dialog" aria-label="How should these images open?">
+    <div class="mhd"><span id="imHead">Open</span><button id="bImportClose">Cancel</button></div>
+    <div class="pad">
+      <div id="imList"></div>
+      <div class="row" style="margin-top:10px"><button id="bImportGo" class="primary" style="width:100%">Open</button></div>
+    </div>
+  </div>
+</div>
+<div id="aiModal">
+  <div class="box" role="dialog" aria-label="Clean up AI art">
+    <div class="mhd"><span>Clean up AI art</span><button id="bAiClose">Cancel</button></div>
+    <div class="pad">
+      <div id="aiWhy" style="margin:0 0 8px; display:none"></div>
+      <div class="hint" style="margin:0 0 8px">Finds the real pixels under the blur, takes the backdrop off, merges shades that are nearly the same and shrinks the drawing to fit. Click the version you like.</div>
+      <div class="shgrid">
+        <span class="hint">Size</span><input id="aiSize" type="number" min="4" max="256" value="16">
+        <span class="hint">Most colours</span><input id="aiMost" type="number" min="2" max="64" value="16">
+      </div>
+      <div id="aiList"></div>
+      <div id="aiHow" style="display:none">
+        <label class="master"><input type="radio" name="aiHow" value="each" checked><span><b>Separate sprites</b></span></label>
+        <label class="master"><input type="radio" name="aiHow" value="frames"><span><b>One sprite</b> <span class="hint">with these as its frames, in this order</span></span></label>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="bAiGo" class="primary" style="width:100%">Open</button></div>
+      <div class="row" style="margin-top:6px"><button id="bAiFull" style="width:100%; display:none">Open at full size</button></div>
+    </div>
+  </div>
+</div>
+<div id="newSheetModal">
+  <div class="box">
+    <div class="mhd">New tilesheet<button id="bNewSheetClose">Cancel</button></div>
+    <div class="pad">
+      <div class="hint" style="margin:0 0 8px">An empty picture ruled into cells, ready to draw terrain in.</div>
+      <div class="shgrid">
+        <span class="hint">Cell size</span><input id="nsCell" type="number" min="1" max="1024" value="16">
+        <span class="hint">px</span><span></span>
+        <span class="hint">Columns</span><input id="nsCols" type="number" min="1" max="512" value="8">
+        <span class="hint">Rows</span><input id="nsRows" type="number" min="1" max="512" value="8">
+        <span class="hint">Name</span><input id="nsName" type="text" value="sheet" style="grid-column:2/5">
+      </div>
+      <div class="hint" id="nsNote" style="margin:8px 0 4px; color:var(--text)"></div>
+      <div class="row" style="margin-top:10px"><button id="bNewSheetGo" class="primary" style="width:100%">Make</button></div>
+    </div>
+  </div>
+</div>
+<div id="addSheetModal">
+  <div class="box">
+    <div class="mhd">Add sprites to a sheet<button id="bAddSheetClose">Cancel</button></div>
+    <div class="pad">
+      <div class="hint" style="margin:0 0 4px">Sprites</div>
+      <div id="asList"></div>
+      <div class="row" style="align-items:center; gap:6px; flex-wrap:nowrap">
+        <span class="hint">Into</span>
+        <select id="asInto"></select>
+      </div>
+      <div class="hint" id="asNote" style="margin:8px 0 4px; color:var(--text)"></div>
+      <div class="hint">A row a sprite, a column a frame, so a terrain's variants read across.
+      The sprites themselves stay open and untouched.</div>
+      <div class="row" style="margin-top:10px"><button id="bAddSheetGo" class="primary" style="width:100%">Add</button></div>
+    </div>
+  </div>
+</div>
+<div id="gen">
+  <div class="box">
+    <div class="mhd">Generate with PixelLab<button id="bGenClose">Done</button></div>
+    <div class="pad">
+      <div class="row" style="flex-wrap:nowrap">
+        <input id="plKey" type="password" class="mono" placeholder="PixelLab API key" style="flex:1; min-width:0">
+      </div>
+      <div class="hint" style="margin:4px 0 8px">
+        Stays on this computer; only sent to PixelLab. Images cost credits.
+      </div>
+      <textarea id="plPrompt" rows="2" placeholder="a moss-covered bog troll, side view, facing right, standing pose"></textarea>
+      <div class="row" style="margin-top:6px; align-items:center">
+        <span class="dim">Size</span>
+        <select id="plSize">
+          <option>32</option><option>48</option><option>64</option><option>128</option>
+          <option value="16" title="PixelLab wants at least 32 by 32">16 (may be refused)</option>
+        </select>
+        <span class="dim">How many</span>
+        <select id="plCount"><option>1</option><option>2</option><option selected>4</option><option>6</option></select>
+        <label class="hint" style="display:flex; align-items:center; gap:4px">
+          <input type="checkbox" id="plClear" checked> clear background</label>
+        <button id="bGenGo" style="margin-left:auto">Generate</button>
+      </div>
+      <div id="plOut" class="row" style="margin-top:8px"></div>
+      <div style="border-top:1px solid var(--line); margin:10px -10px 8px"></div>
+      <div class="hint" id="plHistNote" style="margin-bottom:4px"></div>
+      <div id="plHist" class="row"></div>
+      <div class="row" style="margin-top:8px"><button id="bPlSaveAll" style="width:100%">Save history&hellip;</button></div>
+    </div>
+  </div>
+</div>
+<input id="file" type="file" accept=".png,image/png,.zip,application/zip" multiple style="display:none">
+<input id="dirFile" type="file" webkitdirectory multiple style="display:none">
+<input id="aiFile" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" multiple style="display:none">
+<input id="fileFrame" type="file" accept=".png,image/png" multiple style="display:none">
+<input id="refFile" type="file" accept=".png,image/png" multiple style="display:none">
+
+<script>
+{{js}}
+</script>
+</body>
+</html>

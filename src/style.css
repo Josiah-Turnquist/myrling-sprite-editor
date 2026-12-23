@@ -1,0 +1,487 @@
+  :root{
+    --bg:#101216; --panel:#191c22; --panel2:#1f232b; --line:#2b313b;
+    --text:#c9cfd8; --dim:#7d8794; --hot:#e6ecf5;
+    --sel:#3c4d68; --selText:#e9eff8; --green:#8bc250;
+    --bad:#d1685a; --warn:#c9a24a; --good:#71a35c;
+    --shadow:0 6px 24px rgba(0,0,0,.4);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    /* the page is dark whatever the system says, so the browser's own scrollbars, menus
+       and pickers are drawn dark too rather than as white slabs on a light system */
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font:12px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+    overflow:hidden; user-select:none; -webkit-user-select:none;
+  }
+  button,input,select,textarea{font:inherit; color:inherit}
+  button{
+    background:var(--panel2); border:1px solid var(--line); color:var(--text);
+    padding:4px 10px; cursor:pointer; border-radius:6px; white-space:nowrap; line-height:1.3;
+  }
+  button:hover{background:#262c36; color:var(--hot)}
+  button:active{background:#2e3644}
+  button.on{background:#1f232b; border-color:var(--green); color:var(--hot)}
+  button.primary{background:var(--green); border-color:var(--green); color:#131519; font-weight:600}
+  button.primary:hover{background:#9bd05e; color:#131519}
+  button.danger{border-color:#6b3a33; color:#e5a396}
+  button.danger:hover{background:#3a2622; color:#f3c4ba}
+  button:disabled{opacity:.4; cursor:default}
+  button:disabled:hover{background:var(--panel2); color:var(--text)}
+  button.icon{padding:4px 7px; font-size:14px; line-height:1}
+  button.quiet{background:transparent; border-color:transparent; color:var(--dim)}
+  button.quiet:hover{background:var(--panel2); color:var(--hot)}
+  input[type=text],input[type=number],input[type=password]{
+    background:#131519; border:1px solid var(--line); padding:3px 8px; border-radius:6px; color:var(--hot);
+  }
+  input[type=text]:focus,input[type=number]:focus,input[type=password]:focus{outline:none; border-color:#4d6386}
+  input[type=color]{
+    background:#131519; border:1px solid var(--line); width:26px; height:26px;
+    padding:2px; cursor:pointer; border-radius:5px;
+  }
+  input[type=range]{width:100%; accent-color:#8bc250; height:4px}
+  input[type=checkbox]{accent-color:var(--green); width:13px; height:13px; cursor:pointer}
+  .mono{font-family:var(--mono)}
+  .dim{color:var(--dim)}
+  .pick{user-select:text; -webkit-user-select:text}
+  .hint{color:var(--dim); font-size:10px; line-height:1.55}
+  .row{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .row+.row{margin-top:6px}
+  .keycap{
+    font:9px var(--mono); color:var(--dim); background:#131519;
+    border:1px solid var(--line); border-radius:3px; padding:0 4px; line-height:14px;
+  }
+  .lab{font-size:10px; letter-spacing:.08em; color:var(--dim); font-weight:600; text-transform:uppercase}
+  /* a ring for whatever the keyboard lands on, buttons and the rows and swatches that act
+     like them; the browser's own ring is lost against these dark panels */
+  button:focus-visible,[role=button]:focus-visible,input[type=checkbox]:focus-visible,input[type=radio]:focus-visible,
+  input[type=range]:focus-visible,input[type=color]:focus-visible,select:focus-visible{outline:2px solid #7d9dd0; outline-offset:1px}
+
+  /* ---------- the stage: the canvas is the whole window, the panels float over it ---------- */
+  #app{position:relative; width:100%; height:100%; overflow:hidden; --leftW:172px; --sideW:320px}
+  #canvasHost{position:absolute; inset:0; display:none}
+  #cv{
+    position:absolute; inset:0; z-index:0; display:block;
+    image-rendering:pixelated; touch-action:none;
+  }
+  /* touch-action here, not only on #cv: the wrap is what the pen and the finger land on,
+     and without it the browser takes the stroke for a scroll and cancels it */
+  #canvasWrap{
+    position:absolute; inset:0; z-index:1; overflow:auto; display:flex; cursor:crosshair; touch-action:none;
+    padding:70px calc(var(--sideW) + 30px) 88px calc(var(--leftW) + 28px);   /* the gap between the floating panels */
+  }
+  #canvasSizer{margin:auto; flex:0 0 auto; pointer-events:none; box-shadow:0 0 0 1px var(--line)}
+  #empty{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
+    color:var(--dim); padding:24px; line-height:1.8; padding-left:calc(var(--leftW) + 28px); padding-right:calc(var(--sideW) + 30px);
+  }
+  #empty b{color:var(--text); font-weight:600; display:block; margin-bottom:6px}
+
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
+  }
+  .panel .ph{display:flex; align-items:center; justify-content:space-between; padding:4px 6px 6px}
+
+  /* top bar */
+  #topbar{
+    position:absolute; top:12px; left:14px; right:14px; height:42px; z-index:5;
+    display:flex; align-items:center; gap:8px; padding:0 10px; border-radius:10px;
+  }
+  #topbar .logo{width:13px; height:13px; background:var(--green); flex:none}
+  #topbar .name{color:var(--hot); font-weight:600; font-size:13px}
+  #topbar .sep{width:1px; height:20px; background:var(--line); margin:0 2px; flex:none}
+  #bSettings{width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; border:0; background:transparent; color:var(--dim)}
+  #bSettings:hover{background:var(--panel2); color:var(--hot)}
+  #bSettings svg{width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+  #family{width:84px; color:var(--dim); background:transparent; border-color:transparent; text-align:right; padding:3px 4px}
+  #family:hover,#family:focus{background:#131519; border-color:var(--line); color:var(--hot)}
+  #key{width:auto; min-width:120px; max-width:260px; flex:0 1 auto; font-family:var(--mono); text-overflow:ellipsis}
+  #pbPath{
+    font:10px var(--mono); color:var(--dim); cursor:pointer; white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; min-width:0; flex:0 1 auto; max-width:34%;
+  }
+  #pbPath:hover{color:var(--hot)}
+  .pill{
+    border-radius:20px; padding:2px 10px; font-size:11px; white-space:nowrap; cursor:pointer; flex:none;
+    background:rgba(201,162,74,.12); border:1px solid rgba(201,162,74,.4); color:var(--warn);
+  }
+  .pill.bad{background:rgba(209,104,90,.12); border-color:rgba(209,104,90,.45); color:#eda99c}
+  .pill.ok{background:rgba(113,163,92,.12); border-color:rgba(113,163,92,.4); color:#9fcf8c}
+  #savePill{cursor:default}
+  #savePill.same{background:transparent; border-color:var(--line); color:var(--dim)}
+
+  /* left column */
+  #leftcol{
+    position:absolute; left:14px; top:66px; bottom:84px; width:var(--leftW); z-index:4;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  #spritesPanel{display:flex; flex-direction:column; padding:6px; flex:none; max-height:46%; overflow:visible; position:relative}
+  #stripList{overflow-y:auto; flex:1; min-height:0; scrollbar-width:thin; scrollbar-color:var(--line) transparent; padding-bottom:12px}
+  #stripList::-webkit-scrollbar{width:6px}
+  #stripList::-webkit-scrollbar-thumb{background:var(--line); border-radius:3px}
+  #spritesPanel::after{
+    content:""; position:absolute; left:6px; right:6px; bottom:6px; height:16px; pointer-events:none;
+    background:linear-gradient(rgba(25,28,34,0), var(--panel)); border-radius:0 0 8px 8px;
+  }
+  .item{
+    display:flex; align-items:center; gap:8px; padding:5px 6px; border-radius:6px; cursor:pointer; position:relative;
+  }
+  .item:hover{background:#20242c}
+  .item.on{background:var(--sel); color:var(--selText)}
+  .item canvas{width:20px; height:20px; flex:0 0 20px; image-rendering:pixelated; background:#131519; border-radius:4px}
+  .item .t{min-width:0; flex:1}
+  .item .t b{display:block; font-weight:500; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .item .t span{color:var(--dim); font-size:10px; white-space:nowrap}
+  .item.on .t span{color:#b8c6da}
+  .item .flag{flex:0 0 6px; width:6px; height:6px; border-radius:2px; background:var(--bad)}
+  /* not in its file yet: an amber dot. Saved since it was opened: a green tick */
+  .item .sv{flex:0 0 10px; width:10px; height:10px; display:flex; align-items:center; justify-content:center; font:700 11px/10px var(--mono); color:#9fcf8c}
+  .item .sv.no::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--warn)}
+  .item .sv.yes::before{content:"\2713"}
+  #unsavedN{font-size:11px; color:var(--warn); cursor:pointer; margin-left:auto; margin-right:4px}
+  #unsavedN:hover{color:var(--hot)}
+  .item.markT{box-shadow:0 -3px 0 -1px var(--green)}
+  .item.markB{box-shadow:0 3px 0 -1px var(--green)}
+  .item .x{color:var(--dim); font-size:13px; padding:0 3px; display:none; line-height:1}
+  .item:hover .x,.item:focus-within .x{display:block}
+  .item .x:hover{color:var(--hot)}
+  .item .x.armed{display:block; color:#eda99c}
+  #addMenu{
+    position:absolute; top:32px; right:12px; z-index:8; display:none; flex-direction:column; gap:6px;
+    padding:6px; width:176px; background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+    box-shadow:var(--shadow);
+  }
+  #addMenu.show{display:flex}
+  #addMenu button{text-align:left; display:flex; align-items:center; gap:6px; width:100%; padding:6px 7px; white-space:nowrap}
+  #addMenu button svg{width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none}
+  #addMenu #newSize{width:38px; padding:3px 4px}
+  #addMenu .row{gap:4px}
+  #newSize{width:54px}
+
+  #toolsPanel{display:flex; flex-direction:column; padding:6px; flex:none}
+  /* in the column it shares the height with the sprites, so on a short window it scrolls
+     rather than running off the bottom with the colour and the palette out of reach */
+  #leftcol > #toolsPanel{flex:0 1 auto; min-height:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent}
+  #toolsPanel > *{flex-shrink:0}
+  .tool{
+    display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:7px; cursor:pointer;
+    background:transparent; border:0; color:var(--text); width:100%; text-align:left;
+  }
+  .tool:hover{background:#20242c; color:var(--hot)}
+  .tool.on{background:var(--sel); color:var(--selText)}
+  .tool .g{width:18px; height:14px; display:flex; align-items:center; justify-content:center}
+  .tool .g svg{width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+  .tool .n{font-size:12px; flex:1}
+  .tool.on .keycap{color:#b8c6da}
+  #toolsPanel .div{height:1px; background:var(--line); margin:6px 2px}
+  #toolsHead.grab{cursor:grab}
+  #toolsHead.grab:active{cursor:grabbing}
+  #toolsHead .icon{padding:2px; width:24px; height:22px; display:inline-flex; align-items:center; justify-content:center; color:var(--dim)}
+  #toolsHead .icon svg{width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round}
+  #toolsHead .icon:hover{color:var(--hot); background:var(--sel)}
+  #toolsPanel.floating{position:absolute; z-index:6; width:var(--leftW); margin:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent}
+  #toolsPanel.dockedRight{width:var(--sideW); overflow:auto}
+  #toolsPanel:not(.floating){max-height:none !important}
+  #toolsPanel .crow{display:flex; align-items:center; gap:8px; padding:4px 6px}
+  #toolsPanel .crow #hex{width:82px}
+  /* the backdrop swatches wrap inside the panel, the picker staying at the end, rather
+     than pushing it out past the panel's edge at the column's usual width */
+  #canvasBgs{flex:1 1 auto; min-width:0; flex-wrap:wrap}
+  #shapeRow{display:flex}
+  #shapeRow button{flex:1; font-size:11px; padding:4px 0}
+  #mirrorRow{display:flex; align-items:center; gap:6px; padding:6px 6px 0}
+  #mirrorRow .seg{flex:1; display:flex}
+  #mirrorRow .seg button{flex:1}
+  #sprayRow{display:flex; flex-direction:column; gap:2px; padding:4px 6px 0}
+  #sprayRow .srow{display:flex; align-items:center; gap:6px}
+  #sprayRow .hint{font-size:11px; width:28px; flex:none}
+  #sprayRow input{flex:1; min-width:0}
+  #sprayRow .mono{font-size:10px; width:18px; text-align:right; flex:none}
+  #snapHint{
+    position:absolute; z-index:5; display:none; pointer-events:none; border-radius:12px;
+    border:2px dashed var(--green); background:rgba(139,194,80,.08);
+  }
+  #snapHint.show{display:block}
+  #toolsPanel.folded > :not(.ph){display:none}
+  #toolsPanel.folded .ph{padding-bottom:4px}
+  #leftcol.solo #spritesPanel{max-height:100%}
+  #toolsPanel .acts{display:flex; justify-content:space-around; padding:2px 0}
+  #toolsPanel .acts button{font-size:15px; padding:2px 8px}
+  .mac #bOpenDir, .mac #bImage,.mac #bFlip,.mac #bSheet{display:none}
+  .mac #toolsPanel .acts,.mac #toolsPanel .div{display:none}
+  .mac #bGrid,.mac #bGuides{display:none}
+  #ctxMenu{
+    position:fixed; z-index:40; display:none; flex-direction:column; gap:1px; padding:4px;
+    min-width:170px;
+  }
+  #ctxMenu.show{display:flex}
+  #ctxMenu button{text-align:left; background:transparent; border-color:transparent; padding:5px 8px; font-size:12px}
+  #ctxMenu button:hover{background:var(--sel); color:var(--selText)}
+  #ctxMenu button:disabled{opacity:.4}
+  #ctxMenu button.danger:hover{background:#2a1c19; color:#eda99c}
+  #ctxMenu .sep{height:1px; background:var(--line); margin:3px 2px}
+  #imgMenu{
+    display:none; flex-direction:column; gap:2px; padding:6px; margin-top:4px;
+    background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+  }
+  #imgMenu.show{display:flex}
+  #imgMenu button{text-align:left; background:transparent; border-color:transparent}
+  #imgMenu button:hover{background:var(--sel); color:var(--selText)}
+  #sizeModal,#sheetModal,#splitModal,#colModal,#newSheetModal,#addSheetModal,#importModal,#aiModal{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(12,14,18,.72); z-index:30;
+  }
+  #sizeModal.show,#sheetModal.show,#splitModal.show,#colModal.show,#newSheetModal.show,#addSheetModal.show,#importModal.show,#aiModal.show{display:flex}
+  #sizeModal .box,#sheetModal .box,#splitModal .box,#colModal .box,#newSheetModal .box,#addSheetModal .box,#importModal .box,#aiModal .box{
+    width:min(440px,92vw); max-height:84vh; overflow:auto;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
+  }
+  #sizeModal .mhd,#sheetModal .mhd,#splitModal .mhd,#colModal .mhd,#newSheetModal .mhd,#addSheetModal .mhd,#importModal .mhd,#aiModal .mhd{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
+  }
+  #sizeModal .pad,#sheetModal .pad,#splitModal .pad,#colModal .pad,#newSheetModal .pad,#addSheetModal .pad,#importModal .pad,#aiModal .pad{padding:10px}
+  #aiModal .box{width:min(520px,94vw)}
+  #aiModal .master{padding:4px 0}
+  .airow{padding:8px 0; border-top:1px solid var(--line)}
+  .airow > b{display:block; font-weight:500; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .aipicks{display:flex; gap:8px; flex-wrap:wrap; margin-top:6px}
+  .aipicks button{padding:3px; border-radius:8px; border:2px solid transparent; background:transparent; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:10px; color:var(--dim)}
+  .aipicks button.on{border-color:var(--green); color:var(--text)}
+  .aipicks canvas{width:96px; height:96px; image-rendering:pixelated; border-radius:4px;
+    background:repeating-conic-gradient(#2a2e36 0 25%, #1d2026 0 50%) 0 0/12px 12px}
+  #sizeModal .master,#splitModal .master,#importModal .master,#colModal .master{padding:6px 0}
+  /* off to the side and only lightly veiled, so the sprite stays in sight as it changes */
+  #colModal{background:rgba(12,14,18,.25); align-items:flex-end; justify-content:flex-start; padding:0 0 18px 18px}
+  #colModal .box{width:min(400px,92vw)}
+  #colModal select{background:var(--panel2); border:1px solid var(--line); color:inherit; border-radius:6px; padding:3px}
+  #coFrom{display:flex; flex-wrap:wrap; gap:4px; margin:4px 0 6px; max-height:96px; overflow:auto}
+  #coFrom b{width:16px; height:16px; border-radius:3px; cursor:pointer; box-shadow:0 0 0 1px #0d0f13; display:block}
+  #coFrom b.on{box-shadow:0 0 0 2px var(--hot)}
+  .cogrid{display:grid; grid-template-columns:70px 1fr 44px; gap:6px 8px; align-items:center; margin:2px 0 6px 22px}
+  .cogrid input[type=range]{width:100%}
+  .cogrid input[type=color]{width:34px; height:22px; padding:1px}
+  .coset{margin:2px 0 6px 22px}
+  .szgrid{display:grid; grid-template-columns:auto 64px auto 64px; gap:6px 8px; align-items:center; margin:2px 0 8px 22px}
+  .shgrid{display:grid; grid-template-columns:auto 70px auto 70px; gap:6px 8px; align-items:center; margin:2px 0 8px}
+  #sheetModal .rule{height:1px; background:var(--line); margin:10px 0 2px}
+  /* the sprite checklist in Add to a sheet: the sprite list's own row, with a tick */
+  #asList{max-height:38vh; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px; margin:2px 0 8px}
+  .asrow{display:flex; align-items:center; gap:8px; padding:4px 5px; border-radius:6px; cursor:pointer}
+  .asrow:hover{background:#20242c}
+  .asrow.off{opacity:.45; cursor:default}
+  .asrow.off:hover{background:transparent}
+  .asrow input{flex:none; margin:0}
+  .asrow canvas{width:20px; height:20px; flex:0 0 20px; image-rendering:pixelated; background:#131519; border-radius:4px}
+  .asrow .t{min-width:0; flex:1}
+  .asrow .t b{display:block; font-weight:500; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .asrow .t span{color:var(--dim); font-size:10px; white-space:nowrap}
+  #asInto{background:var(--panel2); border:1px solid var(--line); color:inherit; border-radius:6px; padding:3px; flex:1; min-width:0}
+  #sizeModal select{background:var(--panel2); border:1px solid var(--line); color:inherit; border-radius:6px; padding:3px}
+  #szAnchor{display:grid; grid-template-columns:repeat(3,16px); gap:3px}
+  #szAnchor b{width:16px; height:16px; border:1px solid var(--line); border-radius:3px; cursor:pointer; background:#131519; display:block}
+  #szAnchor b:hover{border-color:#4d6386}
+  #szAnchor b.on{background:var(--green); border-color:var(--green)}
+
+  /* bottom dock */
+  #stagebar{
+    position:absolute; bottom:14px; left:calc(var(--leftW) + 24px); right:calc(var(--sideW) + 26px); height:56px; z-index:4;
+    display:none; align-items:center; gap:8px; padding:0 12px;
+  }
+  #stagebar .sep{width:1px; height:32px; background:var(--line); flex:none}
+  #frames{display:flex; gap:10px; align-items:center; flex:1; min-width:110px; overflow-x:auto; padding:5px 4px; scrollbar-width:none}
+  #frames::-webkit-scrollbar{display:none}
+  .fr{
+    position:relative; flex:0 0 auto; cursor:pointer; width:40px; height:40px;
+    border:2px solid transparent; border-radius:6px; background:#131519; overflow:hidden;
+    opacity:.7; transition:opacity .1s;
+  }
+  .fr:hover{opacity:1}
+  .fr canvas{width:36px; height:36px; image-rendering:pixelated; display:block}
+  .fr div{position:absolute; right:2px; bottom:0; font:9px var(--mono); color:var(--dim); margin:0; text-shadow:0 0 2px #000}
+  /* the frame being drawn on. Blue is what selected means everywhere here, so a blue
+     edge and a blue ring; only this tile is at full strength, the rest sit back */
+  .fr.on{
+    opacity:1; border-color:#7d9dd0;
+    box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--sel);
+  }
+  .fr.on div{color:var(--hot)}
+  /* clicked, so the copy and delete keys are its: the ring brightens */
+  #frames.kb .fr.on{box-shadow:0 0 0 2px var(--bg), 0 0 0 4px #7d9dd0}
+  .fr.markL{box-shadow:-3px 0 0 0 #6b86ad}
+  .fr.markR{box-shadow:3px 0 0 0 #6b86ad}
+  #frameActs{display:flex; gap:4px; align-items:center; flex:none}
+  #frameActs .fbtn{
+    height:26px; padding:0 9px; flex:none; display:inline-flex; align-items:center; gap:5px;
+    font-size:11px; line-height:1; white-space:nowrap;
+  }
+  #frameActs .fbtn svg{width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+  #frameActs .fbtn.del:hover{color:#eda99c; border-color:#6b3a33; background:#2a1c19}
+  #frameActs .fgap{width:1px; height:32px; background:var(--line); flex:none; margin:0 4px}
+  #zoomLabel{font:12px var(--mono); width:44px; height:24px; padding:0; text-align:center; flex:none}
+  #stagebar button.z{width:24px; height:24px; padding:0; flex:none}
+  #stagebar > button{flex:none}
+  /* a window too narrow for the whole row: the frame buttons drop their words (the
+     tooltip still names each), and whatever is left scrolls rather than hiding under
+     the inspector and off the edge */
+  #stagebar.tight #frameActs .fbtn{padding:0 7px}
+  #stagebar.tight #frameActs .fbtn span{display:none}
+  #stagebar.tight{overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent}
+
+  /* right inspector */
+  #side{
+    position:absolute; top:66px; right:14px; max-height:calc(100% - 80px); width:var(--sideW); z-index:4;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  #tabs{display:flex; gap:2px; padding:8px 8px 0; border-bottom:1px solid var(--line); flex:none}
+  #tabs button{
+    padding:7px 12px; font-size:12px; border-radius:7px 7px 0 0; border:0; background:transparent; color:var(--dim);
+    display:flex; align-items:center; gap:6px;
+  }
+  #tabs button.on{background:var(--panel2); color:var(--hot)}
+  #warnBadge{background:rgba(201,162,74,.15); color:var(--warn); border-radius:8px; font-size:9px; padding:1px 5px; display:none}
+  #warnBadge.bad{background:rgba(209,104,90,.15); color:#eda99c}
+  .pane{flex:1 1 auto; min-height:0; overflow:auto; display:none}
+  .pane.on{display:block}
+  .pane .sec{padding:10px 12px 0}
+  .pane .sec.tight{padding-top:6px}
+  .lnk{color:var(--dim); cursor:pointer; font-size:11px}
+  .lnk:hover{color:var(--hot)}
+  .lnk.on{color:var(--green)}
+  .winrow{display:flex; align-items:center; gap:8px; flex-wrap:wrap; position:relative}
+  .chip{
+    font-size:10px; color:var(--dim); background:#131519; border:1px solid var(--line); border-radius:6px;
+    padding:3px 7px; cursor:pointer; margin-left:auto; white-space:nowrap;
+  }
+  .chip:hover{color:var(--hot); border-color:#4d6386}
+  #speedPop{position:absolute; right:12px; top:calc(100% + 6px); z-index:7; width:220px; padding:10px; display:none}
+  #speedPop.show{display:block}
+  .seg{display:flex; background:#131519; border:1px solid var(--line); border-radius:6px; padding:2px; flex:none}
+  .seg button{padding:3px 6px; font-size:11px; border-radius:4px; border:0; background:transparent; color:var(--dim)}
+  .seg button.on{background:var(--sel); color:var(--selText)}
+  #preview{cursor:pointer; display:block; width:100%; border-radius:6px; background:#0d0f13}
+  /* the whole sheet, small, so you can say which cell you mean without leaving the panel */
+  #cellMap{display:block; flex:none; border-radius:4px; background:#0d0f13; border:1px solid var(--line); cursor:pointer; image-rendering:pixelated}
+  .bgs{display:flex; gap:5px}
+  #groundTiles{max-height:190px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:6px 8px}
+  #groundTiles .lab{margin:6px 0 4px}
+  #groundTiles .lab:first-child{margin-top:0}
+  #groundTiles div.tl{display:flex; flex-wrap:wrap; gap:3px}
+  #groundTiles canvas,#groundTiles img{width:24px; height:24px; image-rendering:pixelated; cursor:pointer; border-radius:2px; display:block}
+  #groundTiles .on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--hot)}
+  #groundEdit .addrow{display:flex; gap:6px}
+  #lookRows{display:grid; grid-template-columns:auto 1fr; gap:6px 14px; align-items:center}
+  .lookset{display:flex; align-items:center; gap:8px}
+  .lookset input[type=color]{width:30px; height:22px; padding:1px; flex:none}
+  .lookset input[type=range]{flex:1; min-width:60px}
+  .lookset .mono{width:34px; text-align:right}
+  .bgs b{width:18px; height:18px; border-radius:4px; cursor:pointer; display:block; box-shadow:0 0 0 2px var(--line)}
+  .bgs b.on{box-shadow:0 0 0 2px var(--hot)}
+  .bgs b.checker{background:conic-gradient(var(--chk2,#171a20) 25%,var(--chk1,#12141a) 0 50%,var(--chk2,#171a20) 0 75%,var(--chk1,#12141a) 0) 0 0/10px 10px}
+  #bgCustom{width:22px; height:22px; padding:1px; flex:none}
+  #fps{width:56px; flex:none}
+  .listbox{display:flex; flex-direction:column; gap:6px; font-size:11.5px}
+  .lrow{
+    display:flex; align-items:center; gap:8px; background:#131519; border:1px solid var(--line);
+    border-radius:6px; padding:5px 8px;
+  }
+  .lrow .nm{flex:1; color:var(--hot); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .lrow .nm.off{color:var(--dim)}
+  .lrow .sz{font:10px var(--mono); color:var(--dim)}
+  .lrow .x{color:var(--dim); cursor:pointer; padding:0 3px; font-size:13px; line-height:1}
+  .lrow .x:hover{color:var(--hot)}
+  .lrow canvas{width:12px; height:12px; image-rendering:pixelated; flex:none}
+  .addrow{display:flex; gap:6px}
+  .addrow input{flex:1; min-width:0; font-size:11.5px}
+
+  #palette{display:flex; flex-wrap:wrap; gap:5px}
+  #palette .sw{width:18px; height:18px; border-radius:4px; cursor:pointer; position:relative; box-shadow:0 0 0 1px #0d0f13}
+  #palette .sw.on{box-shadow:0 0 0 2px var(--hot)}
+  #palette .sw i{display:none}
+  #hex{width:84px; font-family:var(--mono); font-size:12px}
+  #alphaPct{font:11px var(--mono); color:var(--dim); width:34px; text-align:right}
+
+  .chk{display:flex; align-items:flex-start; gap:8px; padding:0 0 8px; line-height:1.5; font-size:11.5px}
+  .chk i{width:8px; height:8px; margin-top:4px; flex:0 0 8px; border-radius:2px; background:var(--good)}
+  .chk.warn i{background:var(--warn)} .chk.bad i{background:var(--bad)} .chk.none i{background:var(--dim)}
+  .chk.warn{color:#e0c68a} .chk.bad{color:#eda99c} .chk.none{color:var(--dim)}
+  .chk b{font-weight:600}
+  .chk.pass{cursor:pointer; color:var(--dim)}
+  .chk.pass:hover{color:var(--text)}
+  .master{display:flex; gap:8px; padding:8px 0; font-size:11px; color:var(--text); line-height:1.45; cursor:pointer; align-items:flex-start}
+
+  /* corners, toasts, veils */
+  #keptNote{position:absolute; left:calc(var(--leftW) + 24px); bottom:80px; z-index:4; font-size:11px; color:var(--dim); cursor:pointer}
+  #keptNote:hover{color:var(--hot)}
+  #keptPop{
+    position:absolute; left:calc(var(--leftW) + 24px); bottom:100px; z-index:6; width:280px; display:none; padding:10px;
+    font-size:11px; line-height:1.55; color:var(--text);
+  }
+  #keptPop.show{display:block}
+  #sizeNote{position:absolute; right:calc(var(--sideW) + 26px); bottom:80px; z-index:4; font:11px var(--mono); color:var(--dim)}
+  /* the grips: drag a panel's inner edge; double click puts it back */
+  .grip{position:absolute; top:66px; bottom:84px; width:10px; z-index:5; cursor:col-resize}
+  .grip::after{content:""; position:absolute; top:0; bottom:0; left:4px; width:2px; border-radius:1px; background:transparent}
+  .grip:hover::after,.grip.held::after{background:#4d6386}
+  #gripL{left:calc(var(--leftW) + 10px)}
+  #gripR{right:calc(var(--sideW) + 10px); bottom:14px}
+  #status{
+    position:absolute; left:50%; bottom:84px; transform:translateX(-50%); z-index:7; max-width:min(720px,60%);
+    padding:6px 12px; border-radius:8px; background:var(--panel); border:1px solid var(--line); box-shadow:var(--shadow);
+    color:var(--text); font-size:12px; opacity:0; pointer-events:none; transition:opacity .2s;
+    /* it wraps, growing upward from the dock: the long ones are the ones that name the
+       files that failed, and cut to one line with a tooltip nobody can hover (it lets
+       the pointer through) they were lost */
+    white-space:normal; overflow-wrap:anywhere; width:max-content;
+  }
+  #status.show{opacity:1}
+  #status.bad{color:#eda99c; border-color:#6b3a33} #status.good{color:#9fcf8c}
+  #alphabar{
+    position:absolute; top:64px; left:50%; transform:translateX(-50%); z-index:6; display:none; align-items:center; gap:8px;
+    padding:6px 10px; border-radius:8px; background:#33231f; border:1px solid #563a33; color:#eab8ad; box-shadow:var(--shadow);
+    width:max-content; max-width:min(760px,80%); min-width:min(520px,80%);
+  }
+  #alphabar span{flex:1}
+  #alphabar.show{display:flex}
+  #drop{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(12,14,18,.86); color:var(--hot); font-size:16px; z-index:20;
+    border:2px dashed #4d6386;
+  }
+  #drop.show{display:flex}
+  .ghost{display:none !important}
+
+  /* modals */
+  #settings,#gen{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(12,14,18,.72); z-index:30;
+  }
+  #settings.show,#gen.show{display:flex}
+  #settings .box,#gen .box{
+    width:min(430px,92vw); max-height:82vh; overflow:auto;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
+  }
+  #gen .box{width:min(480px,94vw); max-height:84vh}
+  #settings .mhd,#gen .mhd{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
+  }
+  #settings .pad,#gen .pad{padding:10px}
+  #keyRows span{display:inline-block; margin:0 10px 4px 0}
+  .keytab{display:grid; grid-template-columns:auto 1fr auto 1fr; gap:3px 10px; margin-top:10px; align-items:baseline}
+  .keytab b{font-weight:500; color:var(--text); white-space:nowrap}
+  #keyRows .keycap{font:inherit; color:var(--text); background:var(--panel2); padding:0 5px; margin-right:4px; cursor:pointer; min-width:20px; line-height:18px}
+  #keyRows .keycap:hover{border-color:#4d6386; color:var(--hot)}
+  #keyRows .keycap.waiting{border-color:var(--warn); color:var(--warn)}
+  #gen textarea{
+    width:100%; font:inherit; color:inherit; background:#131519;
+    border:1px solid var(--line); border-radius:6px; padding:6px; resize:vertical;
+  }
+  #gen select{background:var(--panel2); border:1px solid var(--line); color:inherit; border-radius:6px; padding:3px}
+  .plThumb{
+    width:64px; height:64px; image-rendering:pixelated; background:#0d0f13;
+    border:1px solid var(--line); border-radius:4px; cursor:pointer; margin:2px;
+  }
+  .plThumb:hover{border-color:#4d6386}

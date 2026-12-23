@@ -1,9 +1,14 @@
-# Builds the Mac app around index.html. Needs only the Xcode command line tools:
+# Builds the page out of src/, and the Mac app around it. Needs only the Xcode command
+# line tools:
 #   xcode-select --install
 # Then:
+#   make build              puts index.html together out of src/
+#   make test               builds it and runs tests/ against it
+#   make rules              copies the art limits from the game's packer (needs the game)
 #   make app                builds dist/Myrling.app
 #   make run                builds and opens it
-#   make site               publishes the editor page to docs/ (run before committing)
+#   make site               rules, build and test, then publishes the page to docs/;
+#                           a failing test publishes nothing (run before committing)
 #   make release VERSION=…  stamps a version, tags it, ready to push
 #   make clean              removes dist
 #
@@ -12,7 +17,7 @@
 # runs: swiftc on its own targets the macOS it is running on, which would quietly
 # raise the bar for everyone who downloads a release. There is no Apple Developer
 # account involved: the app is ad-hoc signed, which runs fine on the machine that
-# built it. index.html itself needs no build at all; open it in a browser.
+# built it. index.html is in the repository already built; open it in a browser.
 #
 # The download other people get is built the same way, by .github/workflows/release.yml
 # on a Mac runner, when a tag is pushed. That is the only place an Apple Developer ID
@@ -21,7 +26,27 @@
 APP := dist/Myrling.app
 MIN := $(shell /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' mac/Info.plist)
 
-app:
+build:
+	@python3 tools/build.py
+
+# the tests run in WebKit, the engine the app shows the page in
+TESTER := dist/build/myrling-test
+$(TESTER): tools/test.swift
+	@mkdir -p dist/build
+	swiftc -o $@ $<
+
+test: build $(TESTER)
+	@$(TESTER) index.html tests
+
+# What the checks refuse has to be what the packer refuses, so its limits are copied and
+# then every sprite the game has is put through both. Without the game on this machine it
+# leaves the limits as they are.
+rules: $(TESTER)
+	@node tools/rules.mjs
+	@python3 tools/build.py
+	@if [ -d dist/build/game ]; then $(TESTER) index.html dist/build/game; fi
+
+app: build
 	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources" dist/build
 	swiftc -O -target arm64-apple-macos$(MIN) -o dist/build/Myrling-arm64 mac/main.swift
 	swiftc -O -target x86_64-apple-macos$(MIN) -o dist/build/Myrling-x86_64 mac/main.swift
@@ -40,7 +65,7 @@ icon:
 
 # docs/ is the GitHub Pages site: the landing page, the editor itself as
 # editor.html, and update.json — the manifest the Mac app reads to find out a
-# newer editor page exists. Run this after editing index.html so the hosted copy
+# newer editor page exists. Run this after editing src/ so the hosted copy
 # keeps up: when the page changed, it gives it today's version number, copies it
 # across, and writes update.json with the page's sha256 and an Ed25519 signature
 # over both. When it did not, the published page and its signature stay as they
@@ -53,7 +78,7 @@ icon:
 # refuses an update whose signature does not
 # check out, so an unsigned or stale manifest would quietly stop everybody's
 # updates. Losing the key means no one can be updated again — keep a backup.
-site:
+site: rules test
 	python3 tools/publish.py
 
 # Cuts a release of the Mac app: stamps the version into mac/Info.plist,
@@ -65,4 +90,4 @@ release:
 clean:
 	rm -rf dist
 
-.PHONY: app run icon site release clean
+.PHONY: build test rules app run icon site release clean
