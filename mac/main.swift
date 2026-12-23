@@ -2,6 +2,7 @@ import Cocoa
 import WebKit
 import UniformTypeIdentifiers
 import CryptoKit
+import Security
 
 // The Mac shell around Myrling. One window, one WKWebView, and the
 // same index.html that runs in a browser, unchanged. The only native work is the part
@@ -190,6 +191,11 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
     case "relink": relink(body, replyHandler)
     case "read": read(body, replyHandler)
     case "pixellab": pixellab(body, replyHandler)
+    case "keyhas": keyed(replyHandler) { ["there": try self.key.there()] }
+    case "keyset":
+      guard let key = body["key"] as? String, !key.isEmpty, key.count < 1000 else { replyHandler(nil, "That is not a key"); return }
+      keyed(replyHandler) { try self.key.set(key); return ["ok": true] }
+    case "keyforget": keyed(replyHandler) { try self.key.forget(); return ["ok": true] }
     default: replyHandler(nil, "Unknown op " + op)
     }
   }
@@ -299,8 +305,37 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
   // path is plain letters and dashes, so no escaped dots or query can steer it to another
   // endpoint with the key, and a redirect is never followed, so the prompt and the pictures
   // sent with it go to PixelLab or nowhere.
+  private let key = KeychainKey(service: "Myrling PixelLab key")
+  // the Keychain may stop to ask the person at the Mac, so it is never waited for on the
+  // main thread; one at a time, so a key set and then used is the one that is used
+  private let keyQueue = DispatchQueue(label: "myrling.key")
+  private func keyed(_ reply: @escaping (Any?, String?) -> Void, _ work: @escaping () throws -> [String: Any]) {
+    keyQueue.async {
+      let answer = Result { try work() }
+      DispatchQueue.main.async {
+        switch answer {
+        case .success(let r): reply(r, nil)
+        case .failure(let e): reply(nil, e.localizedDescription)
+        }
+      }
+    }
+  }
   private lazy var pixellabSession = URLSession(configuration: .ephemeral, delegate: NoRedirects(), delegateQueue: nil)
   private func pixellab(_ body: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
+    // no key means the one in the Keychain
+    if (body["key"] as? String ?? "").isEmpty {
+      keyQueue.async {
+        let kept = Result { try self.key.get() }
+        DispatchQueue.main.async {
+          switch kept {
+          case .success(let key?): self.pixellab(body.merging(["key": key]) { $1 }, reply)
+          case .success(nil): reply(nil, "There is no PixelLab key in the Keychain")
+          case .failure(let e): reply(nil, e.localizedDescription)
+          }
+        }
+      }
+      return
+    }
     guard let path = body["path"] as? String,
           path.range(of: "^/generate-image[a-z0-9-]*$", options: .regularExpression) != nil,
           let key = body["key"] as? String, !key.isEmpty,
@@ -334,6 +369,42 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
     }
     do { try data.write(to: url, options: .atomic); reply(["ok": true], nil) }
     catch { reply(nil, error.localizedDescription) }
+  }
+}
+
+// One secret in the login keychain, where the rest of the Mac keeps its passwords. The
+// page used to hold the key itself, as plain text in its own storage.
+struct KeychainKey {
+  let service: String
+  private struct Trouble: LocalizedError { let status: OSStatus
+    var errorDescription: String? { "The Keychain said: " + ((SecCopyErrorMessageString(status, nil) as String?) ?? "error \(status)") } }
+  private var item: [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: "api-key"] }
+
+  // asks only whether it is there, not for the key, which is what macOS might ask about
+  func there() throws -> Bool {
+    let status = SecItemCopyMatching(item as CFDictionary, nil)
+    if status == errSecItemNotFound { return false }
+    guard status == errSecSuccess else { throw Trouble(status: status) }
+    return true
+  }
+  func get() throws -> String? {
+    var out: CFTypeRef?
+    let status = SecItemCopyMatching(item.merging([kSecReturnData: true]) { $1 } as CFDictionary, &out)
+    if status == errSecItemNotFound { return nil }
+    guard status == errSecSuccess, let data = out as? Data else { throw Trouble(status: status) }
+    return String(data: data, encoding: .utf8)
+  }
+  func set(_ key: String) throws {
+    let data = Data(key.utf8)
+    var status = SecItemUpdate(item as CFDictionary, [kSecValueData: data] as CFDictionary)
+    if status == errSecItemNotFound {
+      status = SecItemAdd(item.merging([kSecValueData: data, kSecAttrLabel: "Myrling: PixelLab key"]) { $1 } as CFDictionary, nil)
+    }
+    guard status == errSecSuccess else { throw Trouble(status: status) }
+  }
+  func forget() throws {
+    let status = SecItemDelete(item as CFDictionary)
+    guard status == errSecSuccess || status == errSecItemNotFound else { throw Trouble(status: status) }
   }
 }
 

@@ -46,7 +46,8 @@ function plSaveHist() {
   drawPlHist();
 }
 // the Mac app carries the call natively (no cross-origin wall in WebKit); a browser
-// asks PixelLab directly. Either way the key rides along and is stored nowhere else.
+// asks PixelLab directly. An empty key means the one in the Keychain, which only the app
+// can read: once it is in there the page never sees it again.
 function plCall(path, body, key) {
   var wk = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.eldermyr;
   if (wk) {
@@ -102,8 +103,8 @@ function drawPlHist() {
 }
 function plGenerate() {
   var key = $('plKey').value.trim();
-  if (!key) { say('Paste your PixelLab API key first. It stays in this browser.', 'bad'); return; }
-  try { window.localStorage.setItem(PL_KEY_KEY, key); } catch (e) { /* then it lasts the tab */ }
+  if (!key && !plInKeychain) { say('Paste your PixelLab API key first.', 'bad'); return; }
+  if (key && $('plRemember').checked) plKeepKey(key);
   var prompt = $('plPrompt').value.trim();
   if (!prompt) { say('Say what to draw first', 'bad'); return; }
   var n = parseInt($('plCount').value, 10) || 1;
@@ -178,7 +179,8 @@ function plSaveAll() {
 }
 function genOpen() { return $('gen').className === 'show'; }
 function openGen() {
-  try { $('plKey').value = window.localStorage.getItem(PL_KEY_KEY) || $('plKey').value; } catch (e) { /* fine */ }
+  if (!window.myrlingKey) $('plKey').value = plStoredKey() || $('plKey').value;
+  drawKeyRow();
   drawPlHist();
   $('gen').className = 'show';
   $('plPrompt').focus();
@@ -188,11 +190,60 @@ $('bGen').onclick = openGen;
 $('bGenClose').onclick = closeGen;
 $('gen').onclick = function (e) { if (e.target === this) closeGen(); };
 $('bGenGo').onclick = plGenerate;
-// emptying the box is the way to take the key back out of this browser; before, the
-// dialog refilled it from the kept copy every time it opened and nothing could remove it
+// ---------- the key ----------
+// In the Mac app it goes in the Keychain (window.myrlingKey, from mac/bridge.js). A
+// browser has nowhere safe: what a page stores is plain text, and every other page on the
+// same address can read it. So there it lasts until the tab closes unless you ask.
+var plInKeychain = false;
+function plStoredKey() { try { return window.localStorage.getItem(PL_KEY_KEY) || ''; } catch (e) { return ''; } }
+function plDropStored() { try { window.localStorage.removeItem(PL_KEY_KEY); } catch (e) { /* nothing was kept */ } }
+async function plKeepKey(key) {
+  if (!window.myrlingKey) {
+    try { window.localStorage.setItem(PL_KEY_KEY, key); } catch (e) { /* then it lasts the tab */ }
+    return;
+  }
+  try {
+    await window.myrlingKey.set(key);
+    plInKeychain = true; plDropStored();
+    if ($('plKey').value.trim() === key) $('plKey').value = '';
+  } catch (e) { say('The Keychain would not take the key, so it lasts until you quit. ' + (e && e.message || e), 'bad'); }
+  drawKeyRow();
+}
+async function plForgetKey() {
+  const had = plInKeychain || plStoredKey();
+  plDropStored();
+  if (window.myrlingKey) {
+    try { await window.myrlingKey.forget(); plInKeychain = false; }
+    catch (e) { say('The key could not be taken out of the Keychain. ' + (e && e.message || e), 'bad'); return; }
+  }
+  drawKeyRow();
+  if (had) say('The PixelLab key is no longer remembered', 'good');
+}
+function drawKeyRow() {
+  const safe = !!window.myrlingKey;
+  $('plRemember').checked = typeof UI.keepKey === 'boolean' ? UI.keepKey : safe || !!plStoredKey();
+  $('plRememberL').title = safe ? 'Keep the key in your Mac\u2019s Keychain'
+    : 'Keep the key in this browser as plain text. Other pages on this address could read it. Off, it lasts until you close the tab';
+  $('plKey').placeholder = plInKeychain ? 'Key in your Keychain. Paste another to replace it' : 'PixelLab API key';
+}
 $('plKey').onchange = function () {
-  if (this.value.trim()) return;
-  try { window.localStorage.removeItem(PL_KEY_KEY); } catch (e) { /* nothing was kept */ }
-  say('The PixelLab key is no longer kept in this browser', 'good');
+  const key = this.value.trim();
+  if (key && $('plRemember').checked) plKeepKey(key);
+  else if (!key && !window.myrlingKey && plStoredKey()) plForgetKey();
 };
+$('plRemember').onchange = function () {
+  UI.keepKey = this.checked; saveUI();
+  const key = $('plKey').value.trim();
+  if (!this.checked) plForgetKey();
+  else if (key) plKeepKey(key);
+};
+// a key an earlier version left in plain text moves into the Keychain as the app starts
+async function plMoveKey() {
+  if (!window.myrlingKey) return;
+  try { plInKeychain = await window.myrlingKey.has(); } catch (e) { return; }
+  const old = plStoredKey();
+  if (old) await plKeepKey(old);
+  drawKeyRow();
+}
+plMoveKey();
 $('bPlSaveAll').onclick = plSaveAll;

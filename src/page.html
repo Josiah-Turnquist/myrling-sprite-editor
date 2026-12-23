@@ -519,9 +519,10 @@ if (location.hash === '#forget') {
     <div class="pad">
       <div class="row" style="flex-wrap:nowrap">
         <input id="plKey" type="password" class="mono" placeholder="PixelLab API key" style="flex:1; min-width:0">
+        <label class="hint" id="plRememberL" style="display:flex; align-items:center; gap:5px; white-space:nowrap"><input id="plRemember" type="checkbox"><span>Remember</span></label>
       </div>
       <div class="hint" style="margin:4px 0 8px">
-        Stays on this computer; only sent to PixelLab. Images cost credits.
+        Only sent to PixelLab. Images cost credits.
       </div>
       <textarea id="plPrompt" rows="2" placeholder="a moss-covered bog troll, side view, facing right, standing pose"></textarea>
       <div class="row" style="margin-top:6px; align-items:center">

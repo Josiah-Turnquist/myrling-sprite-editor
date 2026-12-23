@@ -112,6 +112,13 @@
       return out;
     });
   };
+  // the PixelLab key, in the Keychain. It goes in and can be taken out or used, but there is
+  // no way to ask for it back: an empty key on a pixellab call means the one kept here
+  window.myrlingKey = {
+    has: function () { return port.postMessage({ op: 'keyhas' }).then(function (r) { return !!(r && r.there); }); },
+    set: function (key) { return port.postMessage({ op: 'keyset', key: key }); },
+    forget: function () { return port.postMessage({ op: 'keyforget' }); }
+  };
   // the folder picker: a chosen directory comes back as a handle whose getFileHandle
   // hands out writable file handles inside it, which is all the page asks of it
   window.showDirectoryPicker = window.showDirectoryPicker || function () {
