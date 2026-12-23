@@ -15,12 +15,9 @@ var plHist = (function () {
   } catch (e) { return []; }
 })();
 var plHistWhy = '';
-// The history shares the browser's few megabytes with the kept sprites, and the sprites
-// come first. So only the newest images are kept for next time: at most PL_KEEP_N and
-// about PL_KEEP_CHARS of text between them, and fewer when the sprites need the room
-// (saveStore moves the history aside, keeps the sprites, then lets it refill what room is
-// left). The older ones last until the tab closes, and Save all
-// writes every one of them to a folder.
+// Only the newest images are kept for next time: at most PL_KEEP_N and about PL_KEEP_CHARS
+// of text between them, and fewer when the browser has not the room. The older ones last
+// until the tab closes, and Save history writes every one of them to a folder.
 var PL_KEEP_N = 60, PL_KEEP_CHARS = 1500000;
 var plKeepN = PL_KEEP_N;              // at most this many; plSaveHist keeps fewer when the room is not there
 var plHistKept = plHist.length;       // how many of the newest are in the browser now

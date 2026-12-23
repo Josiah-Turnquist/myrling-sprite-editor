@@ -16,8 +16,9 @@ $('bForget').onclick = forgetAll;
 $('bKeepMine').onclick = function () {
   if (!S.store.stuck) return;
   S.store.stuck = false; S.store.why = '';
-  saveStore();
-  if (!S.store.why) say('What is open is kept now, in place of the copy that could not be read', 'good');
+  saveStore().then(function () {
+    if (!S.store.why) say('What is open is kept now, in place of the copy that could not be read', 'good');
+  });
 };
 $('zIn').onclick = function () { zoomAt(S.zoom + (S.zoom < 8 ? 1 : 4)); };
 $('zOut').onclick = function () { zoomAt(S.zoom - (S.zoom <= 8 ? 1 : 4)); };

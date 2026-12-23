@@ -10,7 +10,11 @@
 // If the page froze last time, open with #forget on the URL (or add it now) and
 // reload. This runs before anything else so the kept copy is gone before decode.
 if (location.hash === '#forget') {
-  try { localStorage.removeItem('eldermyr-sprite-editor-v1'); } catch (e) { /* nothing to do */ }
+  try {
+    localStorage.removeItem('eldermyr-sprite-editor-v1');
+    localStorage.removeItem('myrling-last-v1');
+    indexedDB.deleteDatabase('myrling');
+  } catch (e) { /* nothing to do */ }
 }
 </script>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAxElEQVR42mNgQANCIlL/kbG4lAJejK6ekH4GQmDAHECsAZQ6AKdDBswB5Bqw5UEdCibXA0PPATAL0aMAl0MGvwPITWTdhwJQMLmJdOg4wK9KG4zRLUbHMHXDxwHoFsMSG7EOGboOINdiUh0y8A7AJYHuABEJfjDGZREuefRESXRJOOqAQecAcvHwdQBMnlh1g9cBpBbF1CqAyK4L6O4A9ChBNxjdoTRvD1DdATBAbwdg9IwG3AG4HEJuxwWXfoK9Y3o7AACpqVpHc9cEDgAAAABJRU5ErkJggg==">

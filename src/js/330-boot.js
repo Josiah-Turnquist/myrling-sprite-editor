@@ -1,11 +1,11 @@
 // last chance to write, for the tab that gets closed mid-stroke. WebKit sends no
 // beforeunload when the Mac app loads the page again itself (Reload Now after an update),
 // only pagehide, so both are heard; the second finds nothing waiting
-function lastWrite() { if (saveTimer) { clearTimeout(saveTimer); saveStore(); } }
 window.addEventListener('beforeunload', lastWrite);
 window.addEventListener('pagehide', lastWrite);
 
-S.store.on = storageOK();
+try { S.store.on = !!window.indexedDB; } catch (e) { S.store.on = false; }
+if (!S.store.on) S.store.why = 'This browser has nowhere to keep it.';
 redraw();
 loadStore();
 

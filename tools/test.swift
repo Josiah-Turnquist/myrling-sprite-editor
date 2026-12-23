@@ -58,10 +58,10 @@ window.addEventListener('unhandledrejection', function (e) { window.__errors.pus
     window.contentView = web
     try await load()
   }
-  private func load() async throws {
+  private func load(again: Bool = false) async throws {
     try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
       loaded = c
-      web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+      if again { web.reload() } else { web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent()) }
     }
     for s in scripts { _ = try await web.evaluateJavaScript(s + "\n;true") }
   }
@@ -91,9 +91,11 @@ window.addEventListener('unhandledrejection', function (e) { window.__errors.pus
       ran += 1
       do {
         var carry = "null"
-        let store = WKWebsiteDataStore.nonPersistent()
+        // $MYRLING_TEST_STORE names a store on disk instead, for what has to outlast the process
+        var store = WKWebsiteDataStore.nonPersistent()
+        if #available(macOS 14.0, *), let id = ProcessInfo.processInfo.environment["MYRLING_TEST_STORE"].flatMap(UUID.init) { store = WKWebsiteDataStore(forIdentifier: id) }
         for step in 0..<t.steps {
-          if step == 0 { try await open(store) } else { try await load() }
+          if step == 0 { try await open(store) } else { try await load(again: true) }
           carry = try await call("return await T.run(i, step, carry)", ["i": i, "step": step, "carry": carry])
         }
         print("  ok    " + t.name)
