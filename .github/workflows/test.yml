@@ -1,0 +1,22 @@
+# Builds the page and runs its tests in WebKit, on every push. Publishing does not wait for
+# this: `make site` runs the same tests on the maintainer's machine first. This is for
+# everybody else's changes, and for noticing when index.html was edited instead of src/.
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: index.html is what src/ makes
+        run: python3 tools/build.py --check
+      - run: make test

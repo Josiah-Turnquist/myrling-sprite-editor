@@ -133,11 +133,8 @@ $('bNew').onclick = function () {
   scheduleSave();
   say('New blank sprite, ' + n + ' by ' + n + (made.dest ? '. Save puts it in ' + made.dest.label : ''));
 };
-// the old Close button, kept as a shell: it asks twice through the list's own cross
-$('bClose').onclick = function () { if (S.si >= 0) closeSprite(S.si); };
-$('bExport').onclick = function () { exportAll(false, false); };
-$('bExport1').onclick = function () { exportAll(true, false); };
-$('bForce').onclick = function () { exportAll(false, true); };
+$('bExport').onclick = function () { exportAll(false); };
+$('bForce').onclick = function () { exportAll(true); };
 // a refused save arms the button the way Close arms itself: a second press goes anyway
 var saveArmed = false, saveArmTimer = null;
 function disarmSave() {
@@ -424,7 +421,7 @@ $('imgMenu').onclick = function (e) {
 $('bSizeClose').onclick = closeSizeModal;
 $('bColClose').onclick = closeColModal;
 $('bColGo').onclick = applyColours;
-$('colModal').onclick = function (e) { if (e.target === this) closeColModal(); };
+dialog('colModal', closeColModal);
 ['coTo', 'coTintC', 'coTintK', 'coH', 'coS', 'coL', 'coScope', 'coSel'].forEach(function (id) {
   $(id).addEventListener('input', function () { if (id === 'coTo') $('coToHex').value = this.value; if (CO) drawColModal(); });
   $(id).addEventListener('change', function () { if (CO) drawColModal(); });
@@ -432,7 +429,7 @@ $('colModal').onclick = function (e) { if (e.target === this) closeColModal(); }
 $('coToHex').oninput = function () { var c = hex2rgb(this.value); if (c) { $('coTo').value = rgb2hex(c); if (CO) drawColModal(); } };
 Array.prototype.forEach.call(document.querySelectorAll('input[name=coMode]'), function (r) { r.onchange = function () { if (CO) drawColModal(); }; });
 $('bSizeGo').onclick = applySize;
-$('sizeModal').onclick = function (e) { if (e.target === this) closeSizeModal(); };
+dialog('sizeModal', closeSizeModal);
 // the tilesheet dialog: every field redraws the line that says what it adds up to
 $('bSheet').onclick = openSheetModal;
 $('bClipCell').onclick = toggleClipCell;
@@ -440,13 +437,13 @@ $('bSheetClose').onclick = closeSheetModal;
 $('bSheetGo').onclick = applySheet;
 $('bSheetGrow').onclick = growSheet;
 $('bSheetClear').onclick = function () { closeSheetModal(); clearSheet(spr()); };
-$('sheetModal').onclick = function (e) { if (e.target === this) closeSheetModal(); };
+dialog('sheetModal', closeSheetModal);
 ['shCW', 'shCH', 'shGap', 'shOX', 'shOY', 'shCols', 'shRows'].forEach(function (id) {
   $(id).oninput = drawSheetReadout;
 });
 $('bNewSheet').onclick = openNewSheetModal;
 $('bNewSheetClose').onclick = closeNewSheetModal;
-$('newSheetModal').onclick = function (e) { if (e.target === this) closeNewSheetModal(); };
+dialog('newSheetModal', closeNewSheetModal);
 ['nsCell', 'nsCols', 'nsRows'].forEach(function (id) { $(id).oninput = drawNewSheetNote; });
 function makeNewSheet() {
   var v = newSheetFields();
@@ -455,7 +452,7 @@ function makeNewSheet() {
 }
 $('bNewSheetGo').onclick = makeNewSheet;
 $('bAddSheetClose').onclick = closeAddToSheetModal;
-$('addSheetModal').onclick = function (e) { if (e.target === this) closeAddToSheetModal(); };
+dialog('addSheetModal', closeAddToSheetModal);
 $('asInto').onchange = drawAddSheetNote;
 $('bAddSheetGo').onclick = function () {
   var picked = asChosen(), t = asTarget();
@@ -464,7 +461,7 @@ $('bAddSheetGo').onclick = function () {
   addToSheet(picked, t);
 };
 $('bSplitClose').onclick = closeSplitModal;
-$('splitModal').onclick = function (e) { if (e.target === this) closeSplitModal(); };
+dialog('splitModal', closeSplitModal);
 $('bSplitGo').onclick = function () {
   var how = 'rows';
   Array.prototype.forEach.call(document.getElementsByName('spHow'), function (r) { if (r.checked) how = r.value; });

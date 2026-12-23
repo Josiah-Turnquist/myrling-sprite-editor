@@ -39,7 +39,7 @@ test('swap a colour: preview, cancel, apply, one undo', async (t) => {
 });
 test('undo from the menu bar closes the colours dialog first', async (t) => {
   t.add('a', [ART]); openColModal(); CO.from = t.INK.r.slice(0, 3); $('coTo').value = '#0000ff'; drawColModal();
-  EDITOR.undo(); t.is(now(t), ART); t.is($('colModal').className, '');
+  EDITOR.undo(); t.is(now(t), ART); t.ok(!dialogOpen('colModal'), 'shut');
 });
 test('a sheet splits into its cells and halves with its grid', async (t) => {
   const s = t.add('sheet', [['rrgg', 'rrgg', 'bbkk', 'bbkk']]); setSheet(s, 2, 2, 0, 0, 0);

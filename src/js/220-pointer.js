@@ -57,7 +57,6 @@ stage.addEventListener('pointerdown', function (e) {
         var g0 = cellSpan(s, drag.x0, drag.y0, drag.x0, drag.y0);
         if (g0) S.sel = g0;
       }
-      $('selHint').style.display = 'flex';
     }
     redraw();
     return;

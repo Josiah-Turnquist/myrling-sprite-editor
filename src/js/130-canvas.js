@@ -375,16 +375,13 @@ function redraw() {
         : (s && s.handles && s.handles.length
           ? 'The name no longer matches the files this sprite was opened from. Set it back, use Export, or click the path beside the name to pick a folder.'
           : 'Nothing here came from a file opened this session. Open PNGs, drop files on the window, or click the path beside the name to pick a folder.'));
-    $('pbChange').style.display = '';
   } else {
     $('bSave').style.display = 'none';   // Firefox and Safari cannot write files in place
-    $('pbChange').style.display = 'none';
   }
   $('empty').style.display = s ? 'none' : 'flex';
   $('canvasHost').style.display = s ? 'block' : 'none';
   $('stagebar').style.display = s ? 'flex' : 'none';
   $('frames').style.display = s ? 'flex' : 'none';
-  $('framesHd').style.display = s ? 'block' : 'none';
   drawSheetRow();
   if (!s) {
     // the frames row is only hidden with nothing open, and its tiles and buttons were

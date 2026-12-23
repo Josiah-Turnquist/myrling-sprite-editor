@@ -250,20 +250,20 @@ if (location.hash === '#forget') {
   #imgMenu.show{display:flex}
   #imgMenu button{text-align:left; background:transparent; border-color:transparent}
   #imgMenu button:hover{background:var(--sel); color:var(--selText)}
-  #sizeModal,#sheetModal,#splitModal,#colModal,#newSheetModal,#addSheetModal,#importModal,#aiModal{
+  .modal{
     position:fixed; inset:0; display:none; align-items:center; justify-content:center;
     background:rgba(12,14,18,.72); z-index:30;
   }
-  #sizeModal.show,#sheetModal.show,#splitModal.show,#colModal.show,#newSheetModal.show,#addSheetModal.show,#importModal.show,#aiModal.show{display:flex}
-  #sizeModal .box,#sheetModal .box,#splitModal .box,#colModal .box,#newSheetModal .box,#addSheetModal .box,#importModal .box,#aiModal .box{
+  .modal.show{display:flex}
+  .modal .box{
     width:min(440px,92vw); max-height:84vh; overflow:auto;
     background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
   }
-  #sizeModal .mhd,#sheetModal .mhd,#splitModal .mhd,#colModal .mhd,#newSheetModal .mhd,#addSheetModal .mhd,#importModal .mhd,#aiModal .mhd{
+  .modal .mhd{
     display:flex; align-items:center; justify-content:space-between;
     padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
   }
-  #sizeModal .pad,#sheetModal .pad,#splitModal .pad,#colModal .pad,#newSheetModal .pad,#addSheetModal .pad,#importModal .pad,#aiModal .pad{padding:10px}
+  .modal .pad{padding:10px}
   #aiModal .box{width:min(520px,94vw)}
   #aiModal .master{padding:4px 0}
   .airow{padding:8px 0; border-top:1px solid var(--line)}
@@ -472,24 +472,9 @@ if (location.hash === '#forget') {
     border:2px dashed #4d6386;
   }
   #drop.show{display:flex}
-  .ghost{display:none !important}
 
-  /* modals */
-  #settings,#gen{
-    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
-    background:rgba(12,14,18,.72); z-index:30;
-  }
-  #settings.show,#gen.show{display:flex}
-  #settings .box,#gen .box{
-    width:min(430px,92vw); max-height:82vh; overflow:auto;
-    background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
-  }
-  #gen .box{width:min(480px,94vw); max-height:84vh}
-  #settings .mhd,#gen .mhd{
-    display:flex; align-items:center; justify-content:space-between;
-    padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
-  }
-  #settings .pad,#gen .pad{padding:10px}
+  #settings .box{width:min(430px,92vw); max-height:82vh}
+  #gen .box{width:min(480px,94vw)}
   #keyRows span{display:inline-block; margin:0 10px 4px 0}
   .keytab{display:grid; grid-template-columns:auto 1fr auto 1fr; gap:3px 10px; margin-top:10px; align-items:baseline}
   .keytab b{font-weight:500; color:var(--text); white-space:nowrap}
@@ -777,15 +762,11 @@ if (location.hash === '#forget') {
   <div id="sizeNote" title="Where the pointer is, in pixels"><span id="posLabel">&mdash;</span></div>
   <div id="status" role="status" aria-live="polite"></div>
 
-  <!-- shells for ids the engine still speaks to but the redesign has no place for -->
-  <div class="ghost"><span id="framesHd"></span><span id="selHint"></span><span id="pbCmd"></span><span id="pbWarn"></span>
-    <button id="pbCopyPath"></button><button id="pbCopyCmd"></button><button id="pbChange"></button>
-    <button id="bExport1"></button><button id="bClose"></button></div>
 </div>
 
 <div id="ctxMenu" class="panel"></div>
 <div id="drop">Drop PNGs, folders or a zip to open them</div>
-<div id="settings">
+<div id="settings" class="modal">
   <div class="box">
     <div class="mhd">Settings<button id="bSettingsClose">Done</button></div>
     <div class="pad hint">
@@ -810,7 +791,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="sizeModal">
+<div id="sizeModal" class="modal">
   <div class="box">
     <div class="mhd">Canvas size<button id="bSizeClose">Cancel</button></div>
     <div class="pad">
@@ -858,7 +839,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="sheetModal">
+<div id="sheetModal" class="modal">
   <div class="box">
     <div class="mhd">Tilesheet grid<button id="bSheetClose">Cancel</button></div>
     <div class="pad">
@@ -888,7 +869,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="splitModal">
+<div id="splitModal" class="modal">
   <div class="box">
     <div class="mhd">Split sheet into sprites<button id="bSplitClose">Cancel</button></div>
     <div class="pad">
@@ -902,7 +883,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="colModal">
+<div id="colModal" class="modal">
   <div class="box" role="dialog" aria-label="Change colours">
     <div class="mhd">Change colours<button id="bColClose">Cancel</button></div>
     <div class="pad">
@@ -936,7 +917,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="importModal">
+<div id="importModal" class="modal">
   <div class="box" role="dialog" aria-label="How should these images open?">
     <div class="mhd"><span id="imHead">Open</span><button id="bImportClose">Cancel</button></div>
     <div class="pad">
@@ -945,7 +926,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="aiModal">
+<div id="aiModal" class="modal">
   <div class="box" role="dialog" aria-label="Clean up AI art">
     <div class="mhd"><span>Clean up AI art</span><button id="bAiClose">Cancel</button></div>
     <div class="pad">
@@ -965,7 +946,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="newSheetModal">
+<div id="newSheetModal" class="modal">
   <div class="box">
     <div class="mhd">New tilesheet<button id="bNewSheetClose">Cancel</button></div>
     <div class="pad">
@@ -982,7 +963,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="addSheetModal">
+<div id="addSheetModal" class="modal">
   <div class="box">
     <div class="mhd">Add sprites to a sheet<button id="bAddSheetClose">Cancel</button></div>
     <div class="pad">
@@ -999,7 +980,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="gen">
+<div id="gen" class="modal">
   <div class="box">
     <div class="mhd">Generate with PixelLab<button id="bGenClose">Done</button></div>
     <div class="pad">
@@ -1411,6 +1392,35 @@ function makeSprite(key, w, h, frames, family) {
   s.hist = [snapshot(s)];
   return s;
 }
+// ---------- dialogs ----------
+// Every dialog is a .modal in the page and is named here once with what shuts it: its own
+// close function, because some have a preview to take back first. Escape, a click outside
+// the box and Tab going round inside it then work the same for all of them.
+// (<dialog> would do much of this, but the oldest macOS the app runs on does not have it.)
+const DIALOGS = {};
+function dialog(id, shut) {
+  DIALOGS[id] = shut;
+  $(id).addEventListener('click', e => { if (e.target === $(id)) shut(); });
+}
+function dialogOpen(id) { return $(id).classList.contains('show'); }
+function showDialog(id) { $(id).classList.add('show'); }
+function hideDialog(id) { $(id).classList.remove('show'); }
+// the id of the one that is up, or undefined
+function openDialog() { return Object.keys(DIALOGS).find(dialogOpen); }
+
+// Tab stays inside an open dialog, round and round, rather than wandering off into the
+// panels behind the veil where nothing it lands on can be seen or pressed
+window.addEventListener('keydown', e => {
+  const id = openDialog();
+  if (e.key !== 'Tab' || e.defaultPrevented || !id) return;
+  const box = $(id).querySelector('.box');
+  const all = Array.from(box.querySelectorAll(FOCUSABLE)).filter(n => !n.disabled && n.tabIndex >= 0 && n.offsetParent !== null);
+  if (!all.length) return;
+  const at = document.activeElement, first = all[0], last = all[all.length - 1];
+  if (!box.contains(at)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+});
 // ---------- tilesheets ----------
 // A sheet is one image holding many tiles in a grid: s.sheet says how it is ruled.
 //   cw, ch   a cell's size in pixels (the game's terrain is 16 by 16)
@@ -1962,7 +1972,6 @@ function dropSelection(quiet) {
   // now: a close or a reorder can move the list under a paste
   if (lift) { var on = lift.s; lift = null; if (!quiet) commit(on); }
   S.sel = null;
-  $('selHint').style.display = 'none';
 }
 function clearSelection() {
   var s = spr(), f = frm(), b = S.sel; if (!s || !b) return;
@@ -1977,7 +1986,6 @@ function clearSelection() {
     // holds nothing and a crop to it makes a blank picture
     var on = boxAnd(b, { x: 0, y: 0, w: s.w, h: s.h });
     S.sel = on.w > 0 && on.h > 0 ? on : null;
-    if (!S.sel) $('selHint').style.display = 'none';
   } else {
     for (var y = Math.max(0, b.y); y < Math.min(s.h, b.y + b.h); y++) {
       for (var x = Math.max(0, b.x); x < Math.min(s.w, b.x + b.w); x++) {
@@ -2196,7 +2204,6 @@ function rotateSprite() {
 
 // the canvas size dialog: by edge, to a size, or by a scale factor
 var szAnchorX = 0.5, szAnchorY = 1;   // feet on the ground, centred
-function sizeOpen() { return $('sizeModal').className === 'show'; }
 function szMode() { return document.querySelector('input[name=szMode]:checked').value; }
 function drawSzAnchor() {
   var g = $('szAnchor'), fk = focusMark(g);
@@ -2259,10 +2266,10 @@ function openSizeModal() {
   $('szSquare').checked = s.w === s.h;
   $('szNow').textContent = s.w + ' \u00d7 ' + s.h + (s.frames.length > 1 ? ' \u00b7 ' + s.frames.length + ' frames, all changed together' : '');
   drawSzAnchor();
-  $('sizeModal').className = 'show';
+  showDialog('sizeModal');
   $('szT').focus(); $('szT').select();
 }
-function closeSizeModal() { $('sizeModal').className = ''; }
+function closeSizeModal() { hideDialog('sizeModal'); }
 function applySize() {
   var s = spr(); if (!s) return;
   var num = function (id) { return parseFloat($(id).value) || 0; };
@@ -2430,14 +2437,13 @@ function openColModal() {
   sc.value = s.frames.length > 1 || was !== 'frame' ? (was === 'family' && n < 2 ? 'all' : was) : 'frame';
   if (!sc.value) sc.value = 'all';
   $('coSel').checked = !!S.sel;
-  $('colModal').className = 'show';
+  showDialog('colModal');
   drawColModal();
   $('bColGo').focus();
 }
-function colOpen() { return $('colModal').className === 'show'; }
 function closeColModal() {
-  if (!colOpen()) return;
-  $('colModal').className = '';
+  if (!dialogOpen('colModal')) return;
+  hideDialog('colModal');
   if (CO && S.sprites.indexOf(CO.s) >= 0) { CO.s.frames = CO.frames; touched(CO.s); }
   CO = null; redraw();
 }
@@ -2446,7 +2452,7 @@ function applyColours() {
   var rule = colourRule(); if (!rule) return;
   var res = coRun(coTargets(), rule), s = CO.s, frames = 0, names = [];
   CO.s.frames = CO.frames;   // each sprite takes its change through commit, from where it was
-  $('colModal').className = ''; CO = null;
+  hideDialog('colModal'); CO = null;
   res.forEach(function (x) {
     if (!x.changed) return;
     x.s.frames = x.frames; x.s.cur = Math.min(x.s.cur, x.frames.length - 1);
@@ -2499,7 +2505,6 @@ function pasteClip() {
   S.sel = { x: px, y: py, w: w, h: h };
   lift = { buf: buf, w: w, h: h, base: frm().slice(), s: s };
   stampLift(px, py);
-  $('selHint').style.display = 'flex';
   redraw();
   say('Pasted ' + w + ' by ' + h + (w !== CLIP.w || h !== CLIP.h ? ', trimmed to fit this sprite' : '') +
     '. Drag it into place; Esc sets it down.', 'good');
@@ -2623,7 +2628,6 @@ function selectCell(cx, cy) {
   setTool('select');
   S.sel = { x: r.x, y: r.y, w: r.w, h: r.h };
   setCur(s, cx, cy);
-  $('selHint').style.display = 'flex';
   redraw();
 }
 // the cell goes into the same clipboard a dragged box does, so Cmd+V knows about it too
@@ -2702,7 +2706,6 @@ function stepCell(d, andSelect) {
 }
 
 // ---------- the grid dialog ----------
-function sheetModalOpen() { return $('sheetModal').className === 'show'; }
 function openSheetModal() {
   var s = spr(); if (!s) { say('Nothing open', 'bad'); return; }
   var g = sheetOf(s), n = guessCell(s.w, s.h);
@@ -2715,10 +2718,10 @@ function openSheetModal() {
   $('shCols').value = Math.max(1, sheetCols(s) || Math.floor(s.w / n) || 1);
   $('shRows').value = Math.max(1, sheetRows(s) || Math.floor(s.h / n) || 1);
   drawSheetReadout();
-  $('sheetModal').className = 'show';
+  showDialog('sheetModal');
   $('shCW').focus(); $('shCW').select();
 }
-function closeSheetModal() { $('sheetModal').className = ''; }
+function closeSheetModal() { hideDialog('sheetModal'); }
 function sheetFields() {
   var n = function (id, lo) { var v = Math.round(parseFloat($(id).value) || 0); return v < lo ? lo : v; };
   return { cw: n('shCW', 1), ch: n('shCH', 1), gap: n('shGap', 0), ox: n('shOX', 0), oy: n('shOY', 0) };
@@ -2866,11 +2869,10 @@ function openSplitModal() {
     '; one per cell makes ' + full + '.' +
     (s.frames.length > 1 ? ' Only frame ' + s.cur + ', the one on the canvas, is cut up; the other ' +
       (s.frames.length - 1) + (s.frames.length === 2 ? ' is' : ' are') + ' left out.' : '');
-  $('splitModal').className = 'show';
+  showDialog('splitModal');
   $('bSplitGo').focus();
 }
-function closeSplitModal() { $('splitModal').className = ''; }
-function splitModalOpen() { return $('splitModal').className === 'show'; }
+function closeSplitModal() { hideDialog('splitModal'); }
 
 // ---------- a sheet from nothing ----------
 // an empty picture already ruled, for when the sheet comes before the tiles. Square
@@ -2902,7 +2904,6 @@ function freeKey(want, fallback) {
   while (taken[key]) key = cleanName(base + '-' + n++);
   return key;
 }
-function newSheetModalOpen() { return $('newSheetModal').className === 'show'; }
 function openNewSheetModal() {
   closeAddMenu();
   $('nsCell').value = 16;
@@ -2910,10 +2911,10 @@ function openNewSheetModal() {
   $('nsRows').value = 8;
   $('nsName').value = 'sheet';
   drawNewSheetNote();
-  $('newSheetModal').className = 'show';
+  showDialog('newSheetModal');
   $('nsCell').focus(); $('nsCell').select();
 }
-function closeNewSheetModal() { $('newSheetModal').className = ''; }
+function closeNewSheetModal() { hideDialog('newSheetModal'); }
 function newSheetFields() {
   var n = function (id, lo, hi) { var v = Math.round(parseFloat($(id).value) || 0); return Math.max(lo, Math.min(hi, v)); };
   return { cw: n('nsCell', 1, 1024), cols: n('nsCols', 1, 512), rows: n('nsRows', 1, 512) };
@@ -3022,7 +3023,6 @@ function sheetNextRow(s) {
 // the sprites to lay in, and the sheet to lay them in. A sheet holds one size of tile,
 // so ticking the first sprite settles the size and the rest of the list follows from it.
 var asCands = [], asPick = {};
-function addSheetModalOpen() { return $('addSheetModal').className === 'show'; }
 function openAddToSheetModal(from) {
   var list = S.sprites.filter(function (x) { return !sheetOf(x); });
   if (!list.length) { say('There is no plain sprite open to add to a sheet', 'bad'); return; }
@@ -3034,10 +3034,10 @@ function openAddToSheetModal(from) {
   drawAddSheetList();
   drawAddSheetInto(true);
   drawAddSheetNote();
-  $('addSheetModal').className = 'show';
+  showDialog('addSheetModal');
   $('bAddSheetGo').focus();
 }
-function closeAddToSheetModal() { $('addSheetModal').className = ''; asCands = []; asPick = {}; }   // nor are the sprites it listed
+function closeAddToSheetModal() { hideDialog('addSheetModal'); asCands = []; asPick = {}; }   // nor are the sprites it listed
 function asChosen() { return asCands.filter(function (x, i) { return !!asPick[i]; }); }
 // the size the sheet is being built at: the first sprite ticked. Nothing ticked, no size,
 // and every sprite in the list is fair game again.
@@ -3517,16 +3517,13 @@ function redraw() {
         : (s && s.handles && s.handles.length
           ? 'The name no longer matches the files this sprite was opened from. Set it back, use Export, or click the path beside the name to pick a folder.'
           : 'Nothing here came from a file opened this session. Open PNGs, drop files on the window, or click the path beside the name to pick a folder.'));
-    $('pbChange').style.display = '';
   } else {
     $('bSave').style.display = 'none';   // Firefox and Safari cannot write files in place
-    $('pbChange').style.display = 'none';
   }
   $('empty').style.display = s ? 'none' : 'flex';
   $('canvasHost').style.display = s ? 'block' : 'none';
   $('stagebar').style.display = s ? 'flex' : 'none';
   $('frames').style.display = s ? 'flex' : 'none';
-  $('framesHd').style.display = s ? 'block' : 'none';
   drawSheetRow();
   if (!s) {
     // the frames row is only hidden with nothing open, and its tiles and buttons were
@@ -4519,21 +4516,6 @@ function drawPathBar() {
   }
   $('pbPath').title = w + tip;
 }
-function copyText(t, what) {
-  var done = function () { say('Copied ' + what, 'good'); };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(t).then(done, function () { fallbackCopy(t, done); });
-  } else fallbackCopy(t, done);
-}
-function fallbackCopy(t, done) {
-  var a = document.createElement('textarea');
-  a.value = t; a.style.position = 'fixed'; a.style.opacity = '0';
-  document.body.appendChild(a); a.select();
-  try { document.execCommand('copy'); done(); }
-  catch (e) { say('This browser would not copy it. Select the text instead.', 'bad'); }
-  a.remove();
-}
-
 // =====================================================================================
 // The game size view. A sprite at 16 pixels tells you nothing on its own, so this draws
 // it the size a player actually sees, on the game's own ground, next to three creatures
@@ -5992,7 +5974,6 @@ function setTool(t) {
   S.tool = t;
   buildTools();
   drawShapeRow();
-  $('selHint').style.display = t === 'select' ? 'flex' : 'none';
   $('canvasWrap').style.cursor = toolCursor();
 }
 function toolCursor() { return S.tool === 'pick' ? 'copy' : (S.tool === 'select' ? 'cell' : 'crosshair'); }
@@ -6062,7 +6043,6 @@ stage.addEventListener('pointerdown', function (e) {
         var g0 = cellSpan(s, drag.x0, drag.y0, drag.x0, drag.y0);
         if (g0) S.sel = g0;
       }
-      $('selHint').style.display = 'flex';
     }
     redraw();
     return;
@@ -7297,8 +7277,7 @@ function openRead(got, how) {
   else askImport(plans, opts, got);
 }
 var IMPORT = null;   // what is waiting on the dialog
-function importOpen() { return $('importModal').className === 'show'; }
-function closeImport() { $('importModal').className = ''; IMPORT = null; $('imList').innerHTML = ''; }
+function closeImport() { hideDialog('importModal'); IMPORT = null; $('imList').innerHTML = ''; }
 function cancelImport() { closeImport(); say('Nothing was opened'); }
 function askImport(plans, opts, got) {
   var n = got.good.length, s = spr(), box = $('imList');
@@ -7340,7 +7319,7 @@ function askImport(plans, opts, got) {
     l.appendChild(r); l.appendChild(t); box.appendChild(l);
   });
   drawImportGo();
-  $('importModal').className = 'show';
+  showDialog('importModal');
   $('bImportGo').focus();
 }
 function drawImportGo() {
@@ -7354,15 +7333,14 @@ $('bImportGo').onclick = function () {
   if (im.pick === 'add') addPictures(im.s, im.got); else openGroups(im.plans[im.pick], im.got);
 };
 $('bImportClose').onclick = cancelImport;
-$('importModal').onclick = function (e) { if (e.target === this) cancelImport(); };
+dialog('importModal', cancelImport);
 $('importModal').onkeydown = function (e) { if (e.key === 'Enter' && e.target.type === 'radio') { e.preventDefault(); $('bImportGo').click(); } };
 // ---------- Clean up AI art ----------
 // The dialog for deslopRead and deslopMake: each picture is read once, and its versions are
 // made again whenever the size or the colour limit changes. AI = { items, bad, full }, where each
 // item is { name, read, made, pick }.
 var AI = null, aiTimer = null;
-function aiOpen() { return $('aiModal').className === 'show'; }
-function closeAi() { $('aiModal').className = ''; AI = null; $('aiList').innerHTML = ''; }
+function closeAi() { hideDialog('aiModal'); AI = null; $('aiList').innerHTML = ''; }
 function cancelAi() { closeAi(); say('Nothing was opened'); }
 function aiNum(id, lo, hi, d) { var v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); }
 function aiSize() { return aiNum('aiSize', 4, 256, 16); }
@@ -7396,7 +7374,7 @@ function showAi(items, bad, full) {
   $('aiWhy').textContent = (items.length > 1 ? 'These look like small pixel art drawn big.' : 'This looks like small pixel art drawn big.') +
     ' Open the small version, or open ' + (items.length > 1 ? 'them' : 'it') + ' at full size.';
   drawAi();
-  $('aiModal').className = 'show';
+  showDialog('aiModal');
   $('bAiGo').focus();
   say(bad.length ? bad.join('. ') : '', bad.length ? 'bad' : '');
 }
@@ -7483,7 +7461,7 @@ $('bAiGo').onclick = function () {
 };
 $('bAiFull').onclick = function () { var f = AI && AI.full; closeAi(); if (f) f(); };
 $('bAiClose').onclick = cancelAi;
-$('aiModal').onclick = function (e) { if (e.target === this) cancelAi(); };
+dialog('aiModal', cancelAi);
 // Opening the files of a sprite that is already here but has lost its link to them gives
 // the link back rather than opening a second one. One that was never from files is only
 // taken for theirs when it is the same picture; one that was keeps the edits it has, and
@@ -7636,7 +7614,6 @@ function selectSprite(i) {
     $('canvasHost').style.display = 'block';
     $('stagebar').style.display = 'flex';
     $('frames').style.display = 'flex';
-    $('framesHd').style.display = 'block';
     $('canvasWrap').scrollLeft = 0;
     $('canvasWrap').scrollTop = 0;
     fitZoom();
@@ -7690,7 +7667,7 @@ function saveFrame(s, i, name) {
     }, 'image/png');
   });
 }
-function exportAll(oneOnly, force) {
+function exportAll(force) {
   var s = spr(); if (!s) return;
   s.key = cleanName($('key').value) || 'sprite';
   s.family = cleanName($('family').value) || 'creatures';
@@ -7709,11 +7686,11 @@ function exportAll(oneOnly, force) {
   $('bForce').style.display = 'none';
 
   var names = exportNames(s);
-  var idx = oneOnly ? [s.cur] : s.frames.map(function (_, i) { return i; });
+  var idx = s.frames.map(function (_, i) { return i; });
   var soft = hardOn() ? countSoft(s) : 0;
   var chain = Promise.resolve();
   // a download is a save only where Save has nowhere of its own to write
-  var counts = idx.length === s.frames.length && !(FS_OK && (s.dest || canSaveOver(s))), sig = fileSig(s);
+  var counts = !(FS_OK && (s.dest || canSaveOver(s))), sig = fileSig(s);
   idx.forEach(function (i) { chain = chain.then(function () { return saveFrame(s, i, names[i]); }); });
   chain.then(function () {
     if (counts) wroteDisk(s, sig, 'your Downloads folder');
@@ -7783,7 +7760,7 @@ function saveOver(force) {
     return true;
   }
   // the name changed under the button between redraws: fall back to plain export
-  if (!hasPlace(s)) { exportAll(false, force); return false; }
+  if (!hasPlace(s)) { exportAll(force); return false; }
   writeSprite(s).then(function (res) { say(res.msg, res.tone); scheduleSave(); redraw(); });
   return false;
 }
@@ -8253,11 +8230,8 @@ $('bNew').onclick = function () {
   scheduleSave();
   say('New blank sprite, ' + n + ' by ' + n + (made.dest ? '. Save puts it in ' + made.dest.label : ''));
 };
-// the old Close button, kept as a shell: it asks twice through the list's own cross
-$('bClose').onclick = function () { if (S.si >= 0) closeSprite(S.si); };
-$('bExport').onclick = function () { exportAll(false, false); };
-$('bExport1').onclick = function () { exportAll(true, false); };
-$('bForce').onclick = function () { exportAll(false, true); };
+$('bExport').onclick = function () { exportAll(false); };
+$('bForce').onclick = function () { exportAll(true); };
 // a refused save arms the button the way Close arms itself: a second press goes anyway
 var saveArmed = false, saveArmTimer = null;
 function disarmSave() {
@@ -8544,7 +8518,7 @@ $('imgMenu').onclick = function (e) {
 $('bSizeClose').onclick = closeSizeModal;
 $('bColClose').onclick = closeColModal;
 $('bColGo').onclick = applyColours;
-$('colModal').onclick = function (e) { if (e.target === this) closeColModal(); };
+dialog('colModal', closeColModal);
 ['coTo', 'coTintC', 'coTintK', 'coH', 'coS', 'coL', 'coScope', 'coSel'].forEach(function (id) {
   $(id).addEventListener('input', function () { if (id === 'coTo') $('coToHex').value = this.value; if (CO) drawColModal(); });
   $(id).addEventListener('change', function () { if (CO) drawColModal(); });
@@ -8552,7 +8526,7 @@ $('colModal').onclick = function (e) { if (e.target === this) closeColModal(); }
 $('coToHex').oninput = function () { var c = hex2rgb(this.value); if (c) { $('coTo').value = rgb2hex(c); if (CO) drawColModal(); } };
 Array.prototype.forEach.call(document.querySelectorAll('input[name=coMode]'), function (r) { r.onchange = function () { if (CO) drawColModal(); }; });
 $('bSizeGo').onclick = applySize;
-$('sizeModal').onclick = function (e) { if (e.target === this) closeSizeModal(); };
+dialog('sizeModal', closeSizeModal);
 // the tilesheet dialog: every field redraws the line that says what it adds up to
 $('bSheet').onclick = openSheetModal;
 $('bClipCell').onclick = toggleClipCell;
@@ -8560,13 +8534,13 @@ $('bSheetClose').onclick = closeSheetModal;
 $('bSheetGo').onclick = applySheet;
 $('bSheetGrow').onclick = growSheet;
 $('bSheetClear').onclick = function () { closeSheetModal(); clearSheet(spr()); };
-$('sheetModal').onclick = function (e) { if (e.target === this) closeSheetModal(); };
+dialog('sheetModal', closeSheetModal);
 ['shCW', 'shCH', 'shGap', 'shOX', 'shOY', 'shCols', 'shRows'].forEach(function (id) {
   $(id).oninput = drawSheetReadout;
 });
 $('bNewSheet').onclick = openNewSheetModal;
 $('bNewSheetClose').onclick = closeNewSheetModal;
-$('newSheetModal').onclick = function (e) { if (e.target === this) closeNewSheetModal(); };
+dialog('newSheetModal', closeNewSheetModal);
 ['nsCell', 'nsCols', 'nsRows'].forEach(function (id) { $(id).oninput = drawNewSheetNote; });
 function makeNewSheet() {
   var v = newSheetFields();
@@ -8575,7 +8549,7 @@ function makeNewSheet() {
 }
 $('bNewSheetGo').onclick = makeNewSheet;
 $('bAddSheetClose').onclick = closeAddToSheetModal;
-$('addSheetModal').onclick = function (e) { if (e.target === this) closeAddToSheetModal(); };
+dialog('addSheetModal', closeAddToSheetModal);
 $('asInto').onchange = drawAddSheetNote;
 $('bAddSheetGo').onclick = function () {
   var picked = asChosen(), t = asTarget();
@@ -8584,7 +8558,7 @@ $('bAddSheetGo').onclick = function () {
   addToSheet(picked, t);
 };
 $('bSplitClose').onclick = closeSplitModal;
-$('splitModal').onclick = function (e) { if (e.target === this) closeSplitModal(); };
+dialog('splitModal', closeSplitModal);
 $('bSplitGo').onclick = function () {
   var how = 'rows';
   Array.prototype.forEach.call(document.getElementsByName('spHow'), function (r) { if (r.checked) how = r.value; });
@@ -8780,18 +8754,17 @@ function plSaveAll() {
     });
   }).catch(function (e) { if (!e || e.name !== 'AbortError') say('The folder picker did not open. Nothing was saved.', 'bad'); });
 }
-function genOpen() { return $('gen').className === 'show'; }
 function openGen() {
   if (!window.myrlingKey) $('plKey').value = plStoredKey() || $('plKey').value;
   drawKeyRow();
   drawPlHist();
-  $('gen').className = 'show';
+  showDialog('gen');
   $('plPrompt').focus();
 }
-function closeGen() { $('gen').className = ''; }
+function closeGen() { hideDialog('gen'); }
 $('bGen').onclick = openGen;
 $('bGenClose').onclick = closeGen;
-$('gen').onclick = function (e) { if (e.target === this) closeGen(); };
+dialog('gen', closeGen);
 $('bGenGo').onclick = plGenerate;
 // ---------- the key ----------
 // In the Mac app it goes in the Keychain (window.myrlingKey, from mac/bridge.js). A
@@ -8850,7 +8823,7 @@ async function plMoveKey() {
 }
 plMoveKey();
 $('bPlSaveAll').onclick = plSaveAll;
-$('settings').onclick = function (e) { if (e.target === this) closeSettings(); };
+dialog('settings', closeSettings);
 $('bKeysReset').onclick = function () {
   KEYS = {};
   for (var a in KEY_DEFAULTS) KEYS[a] = KEY_DEFAULTS[a];
@@ -8945,7 +8918,7 @@ window.addEventListener('drop', function (e) {
 // fall through to the browser's own Save Page. The box is let go of first, so a name
 // typed and not yet entered is the name the files are written under.
 function saveKey() {
-  if ($('bSave').style.display !== 'none' && !$('bSave').disabled) $('bSave').click(); else exportAll(false, false);
+  if ($('bSave').style.display !== 'none' && !$('bSave').disabled) $('bSave').click(); else exportAll(false);
 }
 window.addEventListener('keydown', function (e) {
   var el = e.target, t = el.tagName;
@@ -9014,46 +8987,11 @@ window.addEventListener('keydown', function (e) {
   // and Esc or a tool key in the middle of moving a box threw on the next move. Zoom and
   // play only change the view, so a stroke carries on through them
   if (drag && !bare && (meta || !/^[-+=_0 ]$/.test(e.key))) endDrag();
-  if (settingsOpen()) {
-    if (e.key === 'Escape' || (meta && e.key === ',')) { e.preventDefault(); closeSettings(); }
-    return;
-  }
-  if (genOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeGen(); }
-    return;
-  }
-  if (sizeOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeSizeModal(); }
-    return;
-  }
-  if (colOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeColModal(); }
-    if (e.key === 'Enter' && !$('bColGo').disabled && e.target.tagName !== 'BUTTON') { e.preventDefault(); applyColours(); }
-    return;
-  }
-  if (sheetModalOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeSheetModal(); }
-    return;
-  }
-  if (importOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); cancelImport(); }
-    return;
-  }
-  if (aiOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); cancelAi(); }
-    return;
-  }
-  if (splitModalOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeSplitModal(); }
-    return;
-  }
-  if (newSheetModalOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeNewSheetModal(); }
-    if (e.key === 'Enter') { e.preventDefault(); makeNewSheet(); }
-    return;
-  }
-  if (addSheetModalOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeAddToSheetModal(); }
+  const up = openDialog();
+  if (up) {
+    if (e.key === 'Escape' || (up === 'settings' && meta && e.key === ',')) { e.preventDefault(); DIALOGS[up](); }
+    else if (e.key === 'Enter' && up === 'newSheetModal') { e.preventDefault(); makeNewSheet(); }
+    else if (e.key === 'Enter' && up === 'colModal' && !$('bColGo').disabled && e.target.tagName !== 'BUTTON') { e.preventDefault(); applyColours(); }
     return;
   }
   // a right-click menu is about the frame, the cell or the sprite it was opened on, and
@@ -9129,31 +9067,9 @@ window.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape' || keyWait) return;
   var t = e.target.tagName;
   if (t !== 'INPUT' && t !== 'TEXTAREA') return;
-  var shut = [[genOpen, closeGen], [settingsOpen, closeSettings], [sizeOpen, closeSizeModal], [colOpen, closeColModal],
-    [sheetModalOpen, closeSheetModal], [splitModalOpen, closeSplitModal],
-    [newSheetModalOpen, closeNewSheetModal], [addSheetModalOpen, closeAddToSheetModal],
-    [importOpen, cancelImport], [aiOpen, cancelAi]];
-  for (var i = 0; i < shut.length; i++) {
-    if (shut[i][0]()) { e.preventDefault(); e.target.blur(); shut[i][1](); return; }
-  }
+  const up = openDialog();
+  if (up) { e.preventDefault(); e.target.blur(); DIALOGS[up](); return; }
   if ($('addMenu').className === 'show' && $('addMenu').contains(e.target)) { e.target.blur(); closeAddMenu(); }
-});
-// Tab stays inside an open dialog, round and round, rather than wandering off into the
-// panels behind the veil where nothing it lands on can be seen or pressed
-var MODAL_IDS = ['settings', 'gen', 'sizeModal', 'colModal', 'sheetModal', 'splitModal', 'newSheetModal', 'addSheetModal', 'importModal', 'aiModal'];
-window.addEventListener('keydown', function (e) {
-  if (e.key !== 'Tab' || e.defaultPrevented) return;
-  var box = null;
-  MODAL_IDS.forEach(function (id) { if (!box && $(id).className === 'show') box = $(id).querySelector('.box'); });
-  if (!box) return;
-  var all = Array.prototype.filter.call(box.querySelectorAll(FOCUSABLE), function (n) {
-    return !n.disabled && n.tabIndex >= 0 && n.offsetParent !== null;
-  });
-  if (!all.length) return;
-  var a = document.activeElement, first = all[0], last = all[all.length - 1];
-  if (!box.contains(a)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
-  else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
 });
 window.addEventListener('keyup', function (e) {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -9175,9 +9091,8 @@ loadStore();
 
 // the settings modal. The Mac menu bar's Settings item still calls showKeys, so the
 // old door opens the new room.
-function settingsOpen() { return $('settings').className === 'show'; }
-function openSettings() { keyWait = null; drawKeys(); drawColours(); $('settings').className = 'show'; $('bSettingsClose').focus(); }
-function closeSettings() { keyWait = null; drawKeys(); $('settings').className = ''; }
+function openSettings() { keyWait = null; drawKeys(); drawColours(); showDialog('settings'); $('bSettingsClose').focus(); }
+function closeSettings() { keyWait = null; drawKeys(); hideDialog('settings'); }
 function showKeys() { openSettings(); }
 
 // a small door for checking the tool from the outside

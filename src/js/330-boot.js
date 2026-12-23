@@ -11,9 +11,8 @@ loadStore();
 
 // the settings modal. The Mac menu bar's Settings item still calls showKeys, so the
 // old door opens the new room.
-function settingsOpen() { return $('settings').className === 'show'; }
-function openSettings() { keyWait = null; drawKeys(); drawColours(); $('settings').className = 'show'; $('bSettingsClose').focus(); }
-function closeSettings() { keyWait = null; drawKeys(); $('settings').className = ''; }
+function openSettings() { keyWait = null; drawKeys(); drawColours(); showDialog('settings'); $('bSettingsClose').focus(); }
+function closeSettings() { keyWait = null; drawKeys(); hideDialog('settings'); }
 function showKeys() { openSettings(); }
 
 // a small door for checking the tool from the outside

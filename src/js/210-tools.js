@@ -131,7 +131,6 @@ function setTool(t) {
   S.tool = t;
   buildTools();
   drawShapeRow();
-  $('selHint').style.display = t === 'select' ? 'flex' : 'none';
   $('canvasWrap').style.cursor = toolCursor();
 }
 function toolCursor() { return S.tool === 'pick' ? 'copy' : (S.tool === 'select' ? 'cell' : 'crosshair'); }

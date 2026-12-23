@@ -175,7 +175,6 @@ function rotateSprite() {
 
 // the canvas size dialog: by edge, to a size, or by a scale factor
 var szAnchorX = 0.5, szAnchorY = 1;   // feet on the ground, centred
-function sizeOpen() { return $('sizeModal').className === 'show'; }
 function szMode() { return document.querySelector('input[name=szMode]:checked').value; }
 function drawSzAnchor() {
   var g = $('szAnchor'), fk = focusMark(g);
@@ -238,10 +237,10 @@ function openSizeModal() {
   $('szSquare').checked = s.w === s.h;
   $('szNow').textContent = s.w + ' \u00d7 ' + s.h + (s.frames.length > 1 ? ' \u00b7 ' + s.frames.length + ' frames, all changed together' : '');
   drawSzAnchor();
-  $('sizeModal').className = 'show';
+  showDialog('sizeModal');
   $('szT').focus(); $('szT').select();
 }
-function closeSizeModal() { $('sizeModal').className = ''; }
+function closeSizeModal() { hideDialog('sizeModal'); }
 function applySize() {
   var s = spr(); if (!s) return;
   var num = function (id) { return parseFloat($(id).value) || 0; };

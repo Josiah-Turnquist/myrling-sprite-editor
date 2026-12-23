@@ -58,18 +58,3 @@ function drawPathBar() {
   }
   $('pbPath').title = w + tip;
 }
-function copyText(t, what) {
-  var done = function () { say('Copied ' + what, 'good'); };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(t).then(done, function () { fallbackCopy(t, done); });
-  } else fallbackCopy(t, done);
-}
-function fallbackCopy(t, done) {
-  var a = document.createElement('textarea');
-  a.value = t; a.style.position = 'fixed'; a.style.opacity = '0';
-  document.body.appendChild(a); a.select();
-  try { document.execCommand('copy'); done(); }
-  catch (e) { say('This browser would not copy it. Select the text instead.', 'bad'); }
-  a.remove();
-}
-

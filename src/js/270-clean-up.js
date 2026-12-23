@@ -3,8 +3,7 @@
 // made again whenever the size or the colour limit changes. AI = { items, bad, full }, where each
 // item is { name, read, made, pick }.
 var AI = null, aiTimer = null;
-function aiOpen() { return $('aiModal').className === 'show'; }
-function closeAi() { $('aiModal').className = ''; AI = null; $('aiList').innerHTML = ''; }
+function closeAi() { hideDialog('aiModal'); AI = null; $('aiList').innerHTML = ''; }
 function cancelAi() { closeAi(); say('Nothing was opened'); }
 function aiNum(id, lo, hi, d) { var v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); }
 function aiSize() { return aiNum('aiSize', 4, 256, 16); }
@@ -38,7 +37,7 @@ function showAi(items, bad, full) {
   $('aiWhy').textContent = (items.length > 1 ? 'These look like small pixel art drawn big.' : 'This looks like small pixel art drawn big.') +
     ' Open the small version, or open ' + (items.length > 1 ? 'them' : 'it') + ' at full size.';
   drawAi();
-  $('aiModal').className = 'show';
+  showDialog('aiModal');
   $('bAiGo').focus();
   say(bad.length ? bad.join('. ') : '', bad.length ? 'bad' : '');
 }
@@ -125,7 +124,7 @@ $('bAiGo').onclick = function () {
 };
 $('bAiFull').onclick = function () { var f = AI && AI.full; closeAi(); if (f) f(); };
 $('bAiClose').onclick = cancelAi;
-$('aiModal').onclick = function (e) { if (e.target === this) cancelAi(); };
+dialog('aiModal', cancelAi);
 // Opening the files of a sprite that is already here but has lost its link to them gives
 // the link back rather than opening a second one. One that was never from files is only
 // taken for theirs when it is the same picture; one that was keeps the edits it has, and
@@ -278,7 +277,6 @@ function selectSprite(i) {
     $('canvasHost').style.display = 'block';
     $('stagebar').style.display = 'flex';
     $('frames').style.display = 'flex';
-    $('framesHd').style.display = 'block';
     $('canvasWrap').scrollLeft = 0;
     $('canvasWrap').scrollTop = 0;
     fitZoom();

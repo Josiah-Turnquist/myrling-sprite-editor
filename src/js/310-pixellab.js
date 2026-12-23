@@ -177,18 +177,17 @@ function plSaveAll() {
     });
   }).catch(function (e) { if (!e || e.name !== 'AbortError') say('The folder picker did not open. Nothing was saved.', 'bad'); });
 }
-function genOpen() { return $('gen').className === 'show'; }
 function openGen() {
   if (!window.myrlingKey) $('plKey').value = plStoredKey() || $('plKey').value;
   drawKeyRow();
   drawPlHist();
-  $('gen').className = 'show';
+  showDialog('gen');
   $('plPrompt').focus();
 }
-function closeGen() { $('gen').className = ''; }
+function closeGen() { hideDialog('gen'); }
 $('bGen').onclick = openGen;
 $('bGenClose').onclick = closeGen;
-$('gen').onclick = function (e) { if (e.target === this) closeGen(); };
+dialog('gen', closeGen);
 $('bGenGo').onclick = plGenerate;
 // ---------- the key ----------
 // In the Mac app it goes in the Keychain (window.myrlingKey, from mac/bridge.js). A

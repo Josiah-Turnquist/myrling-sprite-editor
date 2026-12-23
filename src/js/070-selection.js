@@ -46,7 +46,6 @@ function dropSelection(quiet) {
   // now: a close or a reorder can move the list under a paste
   if (lift) { var on = lift.s; lift = null; if (!quiet) commit(on); }
   S.sel = null;
-  $('selHint').style.display = 'none';
 }
 function clearSelection() {
   var s = spr(), f = frm(), b = S.sel; if (!s || !b) return;
@@ -61,7 +60,6 @@ function clearSelection() {
     // holds nothing and a crop to it makes a blank picture
     var on = boxAnd(b, { x: 0, y: 0, w: s.w, h: s.h });
     S.sel = on.w > 0 && on.h > 0 ? on : null;
-    if (!S.sel) $('selHint').style.display = 'none';
   } else {
     for (var y = Math.max(0, b.y); y < Math.min(s.h, b.y + b.h); y++) {
       for (var x = Math.max(0, b.x); x < Math.min(s.w, b.x + b.w); x++) {

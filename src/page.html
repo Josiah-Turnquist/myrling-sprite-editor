@@ -291,15 +291,11 @@ if (location.hash === '#forget') {
   <div id="sizeNote" title="Where the pointer is, in pixels"><span id="posLabel">&mdash;</span></div>
   <div id="status" role="status" aria-live="polite"></div>
 
-  <!-- shells for ids the engine still speaks to but the redesign has no place for -->
-  <div class="ghost"><span id="framesHd"></span><span id="selHint"></span><span id="pbCmd"></span><span id="pbWarn"></span>
-    <button id="pbCopyPath"></button><button id="pbCopyCmd"></button><button id="pbChange"></button>
-    <button id="bExport1"></button><button id="bClose"></button></div>
 </div>
 
 <div id="ctxMenu" class="panel"></div>
 <div id="drop">Drop PNGs, folders or a zip to open them</div>
-<div id="settings">
+<div id="settings" class="modal">
   <div class="box">
     <div class="mhd">Settings<button id="bSettingsClose">Done</button></div>
     <div class="pad hint">
@@ -324,7 +320,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="sizeModal">
+<div id="sizeModal" class="modal">
   <div class="box">
     <div class="mhd">Canvas size<button id="bSizeClose">Cancel</button></div>
     <div class="pad">
@@ -372,7 +368,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="sheetModal">
+<div id="sheetModal" class="modal">
   <div class="box">
     <div class="mhd">Tilesheet grid<button id="bSheetClose">Cancel</button></div>
     <div class="pad">
@@ -402,7 +398,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="splitModal">
+<div id="splitModal" class="modal">
   <div class="box">
     <div class="mhd">Split sheet into sprites<button id="bSplitClose">Cancel</button></div>
     <div class="pad">
@@ -416,7 +412,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="colModal">
+<div id="colModal" class="modal">
   <div class="box" role="dialog" aria-label="Change colours">
     <div class="mhd">Change colours<button id="bColClose">Cancel</button></div>
     <div class="pad">
@@ -450,7 +446,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="importModal">
+<div id="importModal" class="modal">
   <div class="box" role="dialog" aria-label="How should these images open?">
     <div class="mhd"><span id="imHead">Open</span><button id="bImportClose">Cancel</button></div>
     <div class="pad">
@@ -459,7 +455,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="aiModal">
+<div id="aiModal" class="modal">
   <div class="box" role="dialog" aria-label="Clean up AI art">
     <div class="mhd"><span>Clean up AI art</span><button id="bAiClose">Cancel</button></div>
     <div class="pad">
@@ -479,7 +475,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="newSheetModal">
+<div id="newSheetModal" class="modal">
   <div class="box">
     <div class="mhd">New tilesheet<button id="bNewSheetClose">Cancel</button></div>
     <div class="pad">
@@ -496,7 +492,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="addSheetModal">
+<div id="addSheetModal" class="modal">
   <div class="box">
     <div class="mhd">Add sprites to a sheet<button id="bAddSheetClose">Cancel</button></div>
     <div class="pad">
@@ -513,7 +509,7 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
-<div id="gen">
+<div id="gen" class="modal">
   <div class="box">
     <div class="mhd">Generate with PixelLab<button id="bGenClose">Done</button></div>
     <div class="pad">

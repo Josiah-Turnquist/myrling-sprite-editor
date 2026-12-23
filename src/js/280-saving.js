@@ -34,7 +34,7 @@ function saveFrame(s, i, name) {
     }, 'image/png');
   });
 }
-function exportAll(oneOnly, force) {
+function exportAll(force) {
   var s = spr(); if (!s) return;
   s.key = cleanName($('key').value) || 'sprite';
   s.family = cleanName($('family').value) || 'creatures';
@@ -53,11 +53,11 @@ function exportAll(oneOnly, force) {
   $('bForce').style.display = 'none';
 
   var names = exportNames(s);
-  var idx = oneOnly ? [s.cur] : s.frames.map(function (_, i) { return i; });
+  var idx = s.frames.map(function (_, i) { return i; });
   var soft = hardOn() ? countSoft(s) : 0;
   var chain = Promise.resolve();
   // a download is a save only where Save has nowhere of its own to write
-  var counts = idx.length === s.frames.length && !(FS_OK && (s.dest || canSaveOver(s))), sig = fileSig(s);
+  var counts = !(FS_OK && (s.dest || canSaveOver(s))), sig = fileSig(s);
   idx.forEach(function (i) { chain = chain.then(function () { return saveFrame(s, i, names[i]); }); });
   chain.then(function () {
     if (counts) wroteDisk(s, sig, 'your Downloads folder');
@@ -127,7 +127,7 @@ function saveOver(force) {
     return true;
   }
   // the name changed under the button between redraws: fall back to plain export
-  if (!hasPlace(s)) { exportAll(false, force); return false; }
+  if (!hasPlace(s)) { exportAll(force); return false; }
   writeSprite(s).then(function (res) { say(res.msg, res.tone); scheduleSave(); redraw(); });
   return false;
 }

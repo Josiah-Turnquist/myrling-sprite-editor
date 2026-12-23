@@ -1,5 +1,4 @@
 // ---------- the grid dialog ----------
-function sheetModalOpen() { return $('sheetModal').className === 'show'; }
 function openSheetModal() {
   var s = spr(); if (!s) { say('Nothing open', 'bad'); return; }
   var g = sheetOf(s), n = guessCell(s.w, s.h);
@@ -12,10 +11,10 @@ function openSheetModal() {
   $('shCols').value = Math.max(1, sheetCols(s) || Math.floor(s.w / n) || 1);
   $('shRows').value = Math.max(1, sheetRows(s) || Math.floor(s.h / n) || 1);
   drawSheetReadout();
-  $('sheetModal').className = 'show';
+  showDialog('sheetModal');
   $('shCW').focus(); $('shCW').select();
 }
-function closeSheetModal() { $('sheetModal').className = ''; }
+function closeSheetModal() { hideDialog('sheetModal'); }
 function sheetFields() {
   var n = function (id, lo) { var v = Math.round(parseFloat($(id).value) || 0); return v < lo ? lo : v; };
   return { cw: n('shCW', 1), ch: n('shCH', 1), gap: n('shGap', 0), ox: n('shOX', 0), oy: n('shOY', 0) };
@@ -163,11 +162,10 @@ function openSplitModal() {
     '; one per cell makes ' + full + '.' +
     (s.frames.length > 1 ? ' Only frame ' + s.cur + ', the one on the canvas, is cut up; the other ' +
       (s.frames.length - 1) + (s.frames.length === 2 ? ' is' : ' are') + ' left out.' : '');
-  $('splitModal').className = 'show';
+  showDialog('splitModal');
   $('bSplitGo').focus();
 }
-function closeSplitModal() { $('splitModal').className = ''; }
-function splitModalOpen() { return $('splitModal').className === 'show'; }
+function closeSplitModal() { hideDialog('splitModal'); }
 
 // ---------- a sheet from nothing ----------
 // an empty picture already ruled, for when the sheet comes before the tiles. Square
@@ -199,7 +197,6 @@ function freeKey(want, fallback) {
   while (taken[key]) key = cleanName(base + '-' + n++);
   return key;
 }
-function newSheetModalOpen() { return $('newSheetModal').className === 'show'; }
 function openNewSheetModal() {
   closeAddMenu();
   $('nsCell').value = 16;
@@ -207,10 +204,10 @@ function openNewSheetModal() {
   $('nsRows').value = 8;
   $('nsName').value = 'sheet';
   drawNewSheetNote();
-  $('newSheetModal').className = 'show';
+  showDialog('newSheetModal');
   $('nsCell').focus(); $('nsCell').select();
 }
-function closeNewSheetModal() { $('newSheetModal').className = ''; }
+function closeNewSheetModal() { hideDialog('newSheetModal'); }
 function newSheetFields() {
   var n = function (id, lo, hi) { var v = Math.round(parseFloat($(id).value) || 0); return Math.max(lo, Math.min(hi, v)); };
   return { cw: n('nsCell', 1, 1024), cols: n('nsCols', 1, 512), rows: n('nsRows', 1, 512) };
@@ -319,7 +316,6 @@ function sheetNextRow(s) {
 // the sprites to lay in, and the sheet to lay them in. A sheet holds one size of tile,
 // so ticking the first sprite settles the size and the rest of the list follows from it.
 var asCands = [], asPick = {};
-function addSheetModalOpen() { return $('addSheetModal').className === 'show'; }
 function openAddToSheetModal(from) {
   var list = S.sprites.filter(function (x) { return !sheetOf(x); });
   if (!list.length) { say('There is no plain sprite open to add to a sheet', 'bad'); return; }
@@ -331,10 +327,10 @@ function openAddToSheetModal(from) {
   drawAddSheetList();
   drawAddSheetInto(true);
   drawAddSheetNote();
-  $('addSheetModal').className = 'show';
+  showDialog('addSheetModal');
   $('bAddSheetGo').focus();
 }
-function closeAddToSheetModal() { $('addSheetModal').className = ''; asCands = []; asPick = {}; }   // nor are the sprites it listed
+function closeAddToSheetModal() { hideDialog('addSheetModal'); asCands = []; asPick = {}; }   // nor are the sprites it listed
 function asChosen() { return asCands.filter(function (x, i) { return !!asPick[i]; }); }
 // the size the sheet is being built at: the first sprite ticked. Nothing ticked, no size,
 // and every sprite in the list is fair game again.

@@ -229,20 +229,20 @@
   #imgMenu.show{display:flex}
   #imgMenu button{text-align:left; background:transparent; border-color:transparent}
   #imgMenu button:hover{background:var(--sel); color:var(--selText)}
-  #sizeModal,#sheetModal,#splitModal,#colModal,#newSheetModal,#addSheetModal,#importModal,#aiModal{
+  .modal{
     position:fixed; inset:0; display:none; align-items:center; justify-content:center;
     background:rgba(12,14,18,.72); z-index:30;
   }
-  #sizeModal.show,#sheetModal.show,#splitModal.show,#colModal.show,#newSheetModal.show,#addSheetModal.show,#importModal.show,#aiModal.show{display:flex}
-  #sizeModal .box,#sheetModal .box,#splitModal .box,#colModal .box,#newSheetModal .box,#addSheetModal .box,#importModal .box,#aiModal .box{
+  .modal.show{display:flex}
+  .modal .box{
     width:min(440px,92vw); max-height:84vh; overflow:auto;
     background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
   }
-  #sizeModal .mhd,#sheetModal .mhd,#splitModal .mhd,#colModal .mhd,#newSheetModal .mhd,#addSheetModal .mhd,#importModal .mhd,#aiModal .mhd{
+  .modal .mhd{
     display:flex; align-items:center; justify-content:space-between;
     padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
   }
-  #sizeModal .pad,#sheetModal .pad,#splitModal .pad,#colModal .pad,#newSheetModal .pad,#addSheetModal .pad,#importModal .pad,#aiModal .pad{padding:10px}
+  .modal .pad{padding:10px}
   #aiModal .box{width:min(520px,94vw)}
   #aiModal .master{padding:4px 0}
   .airow{padding:8px 0; border-top:1px solid var(--line)}
@@ -451,24 +451,9 @@
     border:2px dashed #4d6386;
   }
   #drop.show{display:flex}
-  .ghost{display:none !important}
 
-  /* modals */
-  #settings,#gen{
-    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
-    background:rgba(12,14,18,.72); z-index:30;
-  }
-  #settings.show,#gen.show{display:flex}
-  #settings .box,#gen .box{
-    width:min(430px,92vw); max-height:82vh; overflow:auto;
-    background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
-  }
-  #gen .box{width:min(480px,94vw); max-height:84vh}
-  #settings .mhd,#gen .mhd{
-    display:flex; align-items:center; justify-content:space-between;
-    padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
-  }
-  #settings .pad,#gen .pad{padding:10px}
+  #settings .box{width:min(430px,92vw); max-height:82vh}
+  #gen .box{width:min(480px,94vw)}
   #keyRows span{display:inline-block; margin:0 10px 4px 0}
   .keytab{display:grid; grid-template-columns:auto 1fr auto 1fr; gap:3px 10px; margin-top:10px; align-items:baseline}
   .keytab b{font-weight:500; color:var(--text); white-space:nowrap}

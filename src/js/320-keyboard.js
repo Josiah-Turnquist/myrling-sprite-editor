@@ -1,4 +1,4 @@
-$('settings').onclick = function (e) { if (e.target === this) closeSettings(); };
+dialog('settings', closeSettings);
 $('bKeysReset').onclick = function () {
   KEYS = {};
   for (var a in KEY_DEFAULTS) KEYS[a] = KEY_DEFAULTS[a];
@@ -93,7 +93,7 @@ window.addEventListener('drop', function (e) {
 // fall through to the browser's own Save Page. The box is let go of first, so a name
 // typed and not yet entered is the name the files are written under.
 function saveKey() {
-  if ($('bSave').style.display !== 'none' && !$('bSave').disabled) $('bSave').click(); else exportAll(false, false);
+  if ($('bSave').style.display !== 'none' && !$('bSave').disabled) $('bSave').click(); else exportAll(false);
 }
 window.addEventListener('keydown', function (e) {
   var el = e.target, t = el.tagName;
@@ -162,46 +162,11 @@ window.addEventListener('keydown', function (e) {
   // and Esc or a tool key in the middle of moving a box threw on the next move. Zoom and
   // play only change the view, so a stroke carries on through them
   if (drag && !bare && (meta || !/^[-+=_0 ]$/.test(e.key))) endDrag();
-  if (settingsOpen()) {
-    if (e.key === 'Escape' || (meta && e.key === ',')) { e.preventDefault(); closeSettings(); }
-    return;
-  }
-  if (genOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeGen(); }
-    return;
-  }
-  if (sizeOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeSizeModal(); }
-    return;
-  }
-  if (colOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeColModal(); }
-    if (e.key === 'Enter' && !$('bColGo').disabled && e.target.tagName !== 'BUTTON') { e.preventDefault(); applyColours(); }
-    return;
-  }
-  if (sheetModalOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeSheetModal(); }
-    return;
-  }
-  if (importOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); cancelImport(); }
-    return;
-  }
-  if (aiOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); cancelAi(); }
-    return;
-  }
-  if (splitModalOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeSplitModal(); }
-    return;
-  }
-  if (newSheetModalOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeNewSheetModal(); }
-    if (e.key === 'Enter') { e.preventDefault(); makeNewSheet(); }
-    return;
-  }
-  if (addSheetModalOpen()) {
-    if (e.key === 'Escape') { e.preventDefault(); closeAddToSheetModal(); }
+  const up = openDialog();
+  if (up) {
+    if (e.key === 'Escape' || (up === 'settings' && meta && e.key === ',')) { e.preventDefault(); DIALOGS[up](); }
+    else if (e.key === 'Enter' && up === 'newSheetModal') { e.preventDefault(); makeNewSheet(); }
+    else if (e.key === 'Enter' && up === 'colModal' && !$('bColGo').disabled && e.target.tagName !== 'BUTTON') { e.preventDefault(); applyColours(); }
     return;
   }
   // a right-click menu is about the frame, the cell or the sprite it was opened on, and
@@ -277,31 +242,9 @@ window.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape' || keyWait) return;
   var t = e.target.tagName;
   if (t !== 'INPUT' && t !== 'TEXTAREA') return;
-  var shut = [[genOpen, closeGen], [settingsOpen, closeSettings], [sizeOpen, closeSizeModal], [colOpen, closeColModal],
-    [sheetModalOpen, closeSheetModal], [splitModalOpen, closeSplitModal],
-    [newSheetModalOpen, closeNewSheetModal], [addSheetModalOpen, closeAddToSheetModal],
-    [importOpen, cancelImport], [aiOpen, cancelAi]];
-  for (var i = 0; i < shut.length; i++) {
-    if (shut[i][0]()) { e.preventDefault(); e.target.blur(); shut[i][1](); return; }
-  }
+  const up = openDialog();
+  if (up) { e.preventDefault(); e.target.blur(); DIALOGS[up](); return; }
   if ($('addMenu').className === 'show' && $('addMenu').contains(e.target)) { e.target.blur(); closeAddMenu(); }
-});
-// Tab stays inside an open dialog, round and round, rather than wandering off into the
-// panels behind the veil where nothing it lands on can be seen or pressed
-var MODAL_IDS = ['settings', 'gen', 'sizeModal', 'colModal', 'sheetModal', 'splitModal', 'newSheetModal', 'addSheetModal', 'importModal', 'aiModal'];
-window.addEventListener('keydown', function (e) {
-  if (e.key !== 'Tab' || e.defaultPrevented) return;
-  var box = null;
-  MODAL_IDS.forEach(function (id) { if (!box && $(id).className === 'show') box = $(id).querySelector('.box'); });
-  if (!box) return;
-  var all = Array.prototype.filter.call(box.querySelectorAll(FOCUSABLE), function (n) {
-    return !n.disabled && n.tabIndex >= 0 && n.offsetParent !== null;
-  });
-  if (!all.length) return;
-  var a = document.activeElement, first = all[0], last = all[all.length - 1];
-  if (!box.contains(a)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
-  else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
 });
 window.addEventListener('keyup', function (e) {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {

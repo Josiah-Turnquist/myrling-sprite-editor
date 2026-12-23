@@ -237,8 +237,7 @@ function openRead(got, how) {
   else askImport(plans, opts, got);
 }
 var IMPORT = null;   // what is waiting on the dialog
-function importOpen() { return $('importModal').className === 'show'; }
-function closeImport() { $('importModal').className = ''; IMPORT = null; $('imList').innerHTML = ''; }
+function closeImport() { hideDialog('importModal'); IMPORT = null; $('imList').innerHTML = ''; }
 function cancelImport() { closeImport(); say('Nothing was opened'); }
 function askImport(plans, opts, got) {
   var n = got.good.length, s = spr(), box = $('imList');
@@ -280,7 +279,7 @@ function askImport(plans, opts, got) {
     l.appendChild(r); l.appendChild(t); box.appendChild(l);
   });
   drawImportGo();
-  $('importModal').className = 'show';
+  showDialog('importModal');
   $('bImportGo').focus();
 }
 function drawImportGo() {
@@ -294,5 +293,5 @@ $('bImportGo').onclick = function () {
   if (im.pick === 'add') addPictures(im.s, im.got); else openGroups(im.plans[im.pick], im.got);
 };
 $('bImportClose').onclick = cancelImport;
-$('importModal').onclick = function (e) { if (e.target === this) cancelImport(); };
+dialog('importModal', cancelImport);
 $('importModal').onkeydown = function (e) { if (e.key === 'Enter' && e.target.type === 'radio') { e.preventDefault(); $('bImportGo').click(); } };

@@ -38,7 +38,6 @@ function pasteClip() {
   S.sel = { x: px, y: py, w: w, h: h };
   lift = { buf: buf, w: w, h: h, base: frm().slice(), s: s };
   stampLift(px, py);
-  $('selHint').style.display = 'flex';
   redraw();
   say('Pasted ' + w + ' by ' + h + (w !== CLIP.w || h !== CLIP.h ? ', trimmed to fit this sprite' : '') +
     '. Drag it into place; Esc sets it down.', 'good');

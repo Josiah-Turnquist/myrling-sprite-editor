@@ -134,14 +134,13 @@ function openColModal() {
   sc.value = s.frames.length > 1 || was !== 'frame' ? (was === 'family' && n < 2 ? 'all' : was) : 'frame';
   if (!sc.value) sc.value = 'all';
   $('coSel').checked = !!S.sel;
-  $('colModal').className = 'show';
+  showDialog('colModal');
   drawColModal();
   $('bColGo').focus();
 }
-function colOpen() { return $('colModal').className === 'show'; }
 function closeColModal() {
-  if (!colOpen()) return;
-  $('colModal').className = '';
+  if (!dialogOpen('colModal')) return;
+  hideDialog('colModal');
   if (CO && S.sprites.indexOf(CO.s) >= 0) { CO.s.frames = CO.frames; touched(CO.s); }
   CO = null; redraw();
 }
@@ -150,7 +149,7 @@ function applyColours() {
   var rule = colourRule(); if (!rule) return;
   var res = coRun(coTargets(), rule), s = CO.s, frames = 0, names = [];
   CO.s.frames = CO.frames;   // each sprite takes its change through commit, from where it was
-  $('colModal').className = ''; CO = null;
+  hideDialog('colModal'); CO = null;
   res.forEach(function (x) {
     if (!x.changed) return;
     x.s.frames = x.frames; x.s.cur = Math.min(x.s.cur, x.frames.length - 1);

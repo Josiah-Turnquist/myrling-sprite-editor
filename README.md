@@ -21,7 +21,7 @@ MIT licensed. Take it, fork it, ship your own creatures with it.
 and the landing page lives at
 [josiah-turnquist.github.io/myrling-sprite-editor](https://josiah-turnquist.github.io/myrling-sprite-editor/).
 Saving in place works there too — the page is served over HTTPS, so Chrome and Edge
-allow it. After editing `index.html`, `make site` refreshes the hosted copy — and gives
+allow it. After editing `src/`, `make site` refreshes the hosted copy — and gives
 it a new version number, which is how installed Mac apps find out there is one. A run
 that finds the page unchanged leaves the published version alone.
 
@@ -48,15 +48,36 @@ full size** beside it.
 
 ## Made for one game, useful for yours
 
-The rules baked into this editor — square frames, at most 32 colours, every pixel fully
+The rules baked into this editor — square frames, a limit on colours, every pixel fully
 solid or fully clear, feet on the bottom row — are the art rules of Realms of Eldermyr,
 the game it was built for. You do not need that game for any of this to be useful: it is
 still a tiny pixel editor that saves straight back over your PNGs. Everything
-game-specific sits in plain sight in `index.html` — the checks, the path bar text, the
-reference creatures and grounds in the game size view — so making it enforce your own
-game's rules is an afternoon of editing one file. Sections below that talk about "the
+game-specific sits in plain sight in `src/js` — the limits in `145-packer-rules.js`, the
+checks in `150-checks.js`, the reference creatures and grounds in `020-references.js` — so
+making it enforce your own game's rules is an afternoon's work. Sections below that talk about "the
 game" or "the packer" are describing Eldermyr's; read them as the ones you would swap
 for your own.
+
+## Changing it
+
+`index.html` is one file to use and about forty to work on. The page is in `src/page.html`,
+its looks in `src/style.css` and its script in `src/js`, whose files are simply joined in the
+order of their numbers. There is no bundler and nothing to install:
+
+    make build    # puts index.html together out of src/
+    make test     # builds it, then runs tests/ against it
+
+The tests open the page in WebKit, the engine the Mac app shows it in, and draw, save, undo
+and reload the way a person would. They need the Xcode command line tools, as the app does.
+A test is a few lines in `tests/*.test.js`; `tests/harness.js` is what they stand on.
+
+**The limits come from the game.** `make rules` copies them out of its packer
+(`scripts/pack-art.mjs`), then puts every sprite the game has, and a few hundred broken on
+purpose, through both the packer and the Checks tab, and fails if they ever disagree. It
+looks for the game beside this repository, or at `$ELDERMYR`, and only reads it. Without the
+game it leaves the limits as they are.
+
+Do not edit `index.html` itself: the next build writes over it.
 
 ## The Mac app
 
@@ -116,7 +137,8 @@ the old one stays.
 ### Cutting a release
 
 `make site` is the publish step for the editor page, and should be run before committing
-any change to `index.html`. It gives the page today's version (`2026.09.22.1`, counting
+any change to `src/`. It copies the game's limits, builds the page and runs the tests, and
+publishes nothing if one fails. Then it gives the page today's version (`2026.09.22.1`, counting
 up if you ship more than once in a day), copies it to `docs/editor.html`, and writes
 `docs/update.json` — the little manifest the app reads, carrying the version, the hash
 and the signature. Commit and push, and GitHub Pages serves it. If nothing in the page
@@ -130,7 +152,7 @@ Releasing the app itself, when `mac/` has changed:
     git push && git push origin v1.1
 
 It refuses if the working tree is dirty — a release tag has to point at a finished
-commit — or if the version is not newer than the current one, and stops before touching
+commit — if a test fails, or if the version is not newer than the current one, and stops before touching
 anything if the page needs signing and the signing key is missing; if publishing fails
 partway, the version stamp is put back. Pushing the tag is what actually builds:
 `.github/workflows/release.yml` checks the tag matches `mac/Info.plist`, builds
@@ -170,7 +192,8 @@ tool, and this one has the game's rules built into it.
 ## Your work is kept
 
 Everything open is written into this browser after every change, and comes back the next
-time you open the page. **Backup**, at the bottom left, says when it was last written;
+time you open the page, however big it is. Each sprite is kept on its own, so if one ever
+cannot be, it is named and the rest are still safe. **Backup**, at the bottom left, says when it was last written;
 click it for how much is held, and to clear the lot in two presses. A backup is not a save:
 your files change only when you save.
 
@@ -270,14 +293,15 @@ Click one and it opens as a sprite, where the checks panel judges it like anythi
 by hand — generated art usually needs its soft pixels snapped and its palette thinned,
 and the editor already knows how to say so.
 
-You bring your own PixelLab API key. It is kept in your browser until you empty the box,
-and sent only to api.pixellab.ai, when you press Generate; each image spends PixelLab credits and the
+You bring your own PixelLab API key. In the Mac app it is kept in your Keychain. In a
+browser it lasts until you close the tab, unless you tick **Remember**, which keeps it there
+as plain text. It is sent only to api.pixellab.ai, when you press Generate; each image spends PixelLab credits and the
 status bar says roughly what a batch cost. In the Mac app the call travels natively.
 
 **Every generation is kept.** The history at the bottom of the dialog holds every image
 that came back, newest first, each one a click away from becoming a sprite again. The
 newest sixty or so stay in the browser for next time — a prompt you liked last week is
-still there — and fewer when the open sprites need the room; the older ones last until
+still there — and fewer when the browser is short of room; the older ones last until
 the tab closes, and the dialog says when that is happening. One button writes the whole
 history into a folder of PNG files, named by date and prompt, if you want it on disk or
 in a repo.
@@ -317,13 +341,13 @@ The Checks tab is live, and it splits the same way the packer does. Every check 
 rule with a name, and the rules are yours: **Edit rules** lists them, each with a switch
 and a ×, and a box to write a rule of your own. A rule you write is listed in the checks
 as a reminder — the editor cannot judge free text — until someone wires it to a check
-in `index.html`. **Back to Eldermyr's rules** puts everything back.
+in `src/js/150-checks.js`. **Back to Eldermyr's rules** puts everything back.
 
 Problems come first; the checks that pass fold into one line, such as *4 checks pass*,
 which opens to list them.
 
-Above the list, the **Game rules** switch governs the three rules that change what leaves in a file: solid pixels, the colour
-ceiling and squareness. Untick it and the editor stops refusing soft pixels, extra
+Above the list, the **Game rules** switch governs the three rules that change what leaves
+in a file: solid pixels, the colour ceiling and squareness. Untick it and the editor stops refusing soft pixels, extra
 colours and non-square pictures — what you paint, part see-through pixels included, is
 exactly what exports. For Eldermyr art leave it on, because the packer itself still
 refuses those files.
@@ -334,10 +358,12 @@ refuses those files.
   on this editor never makes one, but a file you open can carry them, and then a bar
   appears at the top with a button to snap them. Anything at half strength or more becomes
   solid, the rest becomes clear.
-- **Not square.** A picture that is not square gets squashed. The town's buildings and
-  the furniture are the exception: each is exactly its footprint at 16 px a tile, and a
-  name the game has no piece for is refused.
-- **More than 32 colours in a frame** (48 to 64 for the families the packer allows more).
+- **Not square.** A picture that is not square gets squashed. Buildings, furniture and the
+  other pieces that stand on a set number of tiles are the exception: each is exactly its
+  footprint at 16 px a tile, and a name the game has no piece for is refused. Ground is
+  exactly 16 by 16, or 64 by 64 for a tilesheet of sixteen.
+- **Too many colours in a frame.** 32, or more for the families the packer allows it; the
+  Checks tab says how many this one may have.
   A count that high means the picture was resized or blurred rather than drawn cell by cell.
 - **A drawn black outline** on the families whose outline the game draws itself.
 - **An empty frame**, or **frames that are not all the same size**.
@@ -655,9 +681,7 @@ for pixel.
 - Large images are fine. The canvas only ever spans the visible window — you move
   about the rest with Shift and scroll, or a middle-button drag — so a 1000 by 2000
   picture opens instantly and zooms 1x to 48x like any sprite. Pictures past 4096 a
-  side are refused on open, in plain words. A sprite past about a million pixels is too
-  big for the browser's own storage, so it is not kept between visits — the corner says
-  so, and saving it to files works as ever. If a bad kept state ever wedges the page on
+  side are refused on open, in plain words. If a bad kept state ever wedges the page on
   open, add #forget to the URL and reload.
 - The picture you export is the picture you drew, pixel for pixel. Opening a shipped sprite
   and exporting it untouched gives back an identical image. The file's bytes can differ,

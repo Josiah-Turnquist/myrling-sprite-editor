@@ -116,7 +116,6 @@ function selectCell(cx, cy) {
   setTool('select');
   S.sel = { x: r.x, y: r.y, w: r.w, h: r.h };
   setCur(s, cx, cy);
-  $('selHint').style.display = 'flex';
   redraw();
 }
 // the cell goes into the same clipboard a dragged box does, so Cmd+V knows about it too
