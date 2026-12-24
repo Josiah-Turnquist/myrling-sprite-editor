@@ -65,11 +65,20 @@ its looks in `src/style.css` and its script in `src/js`, whose files are simply 
 order of their numbers. There is no bundler and nothing to install:
 
     make build    # puts index.html together out of src/
-    make test     # builds it, then runs tests/ against it
+    make test     # builds it, then runs every test in tests/
 
 The tests open the page in WebKit, the engine the Mac app shows it in, and draw, save, undo
 and reload the way a person would. They need the Xcode command line tools, as the app does.
-A test is a few lines in `tests/*.test.js`; `tests/harness.js` is what they stand on.
+A test is a few lines in `tests/*.test.js`; `tests/harness.js` is what they stand on. The
+app's own code has tests too, in `tests/mac`: forged and altered pages, names that try to
+lead out of a folder, a new app taking the old one's place. `make test-page` and
+`make test-mac` run one or the other, and an app release stops if the second fails.
+
+Two rules keep the script in one piece, and the build stops if either is broken. A change to
+a picture ends in `commit(s)`, which does the undo step, the checks, the backup and the
+redraw; any other change ends in `changed(s)`. And a variable is only ever set in the file
+that declares it. The page also carries a security policy, worked out by the build: it runs
+only its own scripts and can send only to PixelLab.
 
 **The limits come from the game.** `make rules` copies them out of its packer
 (`scripts/pack-art.mjs`), then puts every sprite the game has, and a few hundred broken on
@@ -98,7 +107,9 @@ Or build it yourself. It needs the Xcode command line tools once
     make app     # builds dist/Myrling.app
     make run     # builds and opens it
 
-The wrapper is one Swift file, `mac/main.swift`, around the very same `index.html` — the
+The wrapper is a little Swift around the very same `index.html`: `Bridge.swift` is what the
+page may ask for, `Update.swift` and `Install.swift` fetch a new page and a new app,
+`Keychain.swift` holds the PixelLab key and `Window.swift` is the window and its menus. The
 web page is not changed at all. WebKit has no File System Access API, so `mac/bridge.js`
 fills in the little of it the editor uses and hands the work to the Swift side: Open PNGs
 shows the real open panel, Save over writes the real files, Export lands in your
@@ -176,9 +187,13 @@ own machine, not from a runner. `tools/sign.swift` does the signing with CryptoK
 (macOS ships LibreSSL, which cannot do Ed25519 at all).
 
 **Back it up somewhere safe.** The public half is baked into every copy of the app
-already in people's hands, so if the private key is lost, no page can ever be signed for
-those copies again and their updates stop for good — there is no way to re-key them
-short of everyone downloading the app again. For the same reason `make site` refuses to
+already in people's hands, so if the private key is lost, no page can be signed for
+those copies. From 1.3 the app also takes a page signed with a **spare key**, so that is
+where to turn: `MYRLING_UPDATE_KEY=/path/to/spare-key.b64 make site`. Keep the spare
+somewhere other than the machine you publish from, or one lost disk takes both. Copies
+older than 1.3 know only the first key, but they can still take a new app, which is trusted
+by its Apple signature and not by either of these. `tools/sign.swift --new` makes a key.
+For the same reason `make site` refuses to
 publish a changed page without it rather than writing an unsigned or stale manifest,
 which would look fine and silently break every installed copy.
 
@@ -192,7 +207,8 @@ tool, and this one has the game's rules built into it.
 ## Your work is kept
 
 Everything open is written into this browser after every change, and comes back the next
-time you open the page, however big it is. Each sprite is kept on its own, so if one ever
+time you open the page, however big it is. Two tabs can be open at once: each keeps its own
+sprites, and one drawn on in both is kept both ways. Each sprite is kept on its own, so if one ever
 cannot be, it is named and the rest are still safe. **Backup**, at the bottom left, says when it was last written;
 click it for how much is held, and to clear the lot in two presses. A backup is not a save:
 your files change only when you save.
@@ -261,6 +277,11 @@ amber dot is not saved and a green tick is saved since you opened it, and the co
 top of the list goes to the next one that is not. It compares the picture with what was
 last written, so undoing back to that reads as saved again, and a new name or another folder
 reads as not saved. Export only counts where Save has nowhere to write.
+
+**Save never replaces newer art without asking.** Just before it writes, it reads the file
+again. If something else has changed it, or a file of that name was there before Myrling
+opened or saved one, both pictures are shown side by side and nothing is written until you
+choose: **Use the file's**, **Save mine over it**, or **Cancel**.
 
 **Save all** (or `Shift + Cmd + S`) sits beside Save once more than one sprite is not
 saved, and saves each of them where its own Save would go. It only does what Save would do
@@ -424,8 +445,8 @@ button puts them all back.
 The side columns are draggable at their inner edges if the sprite list or the panels need
 more room; double clicking a divider puts it back.
 
-Undo is `Cmd + Z` or `Ctrl + Z`, redo is `Shift + Z`. It goes back 200 steps, or fewer on a
-very large sprite so the undo stack cannot eat all the memory.
+Undo is `Cmd + Z` or `Ctrl + Z`, redo is `Shift + Z`. It goes back 200 steps, big
+sheets included: a step keeps only the parts of the picture it changed.
 
 The palette fills up from the colours already in the open sprite, most used first. The
 colour square and the hex box next to it set what you draw with.
