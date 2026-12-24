@@ -94,16 +94,16 @@ final class Settings: UserDefaults {
 @MainActor final class Page: NSObject, WKNavigationDelegate {
   let bridge: BridgeHandler, web: WKWebView, at: URL
   private var loaded: CheckedContinuation<Void, Never>?
-  init(links: URL, key: KeychainKey = KeychainKey(service: "myrling-test-unused"), body: String = "") async throws {
+  init(links: URL, key: KeychainKey = KeychainKey(service: "myrling-test-unused"), body: String = "", html: Data? = nil) async throws {
     bridge = BridgeHandler(folder: links, key: key, defaults: Settings())
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
-    config.userContentController.addUserScript(WKUserScript(source: try String(contentsOfFile: "mac/bridge.js", encoding: .utf8), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    config.userContentController.addUserScript(WKUserScript(source: try String(contentsOfFile: ProcessInfo.processInfo.environment["BRIDGE"] ?? "mac/bridge.js", encoding: .utf8), injectionTime: .atDocumentStart, forMainFrameOnly: true))
     config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "eldermyr")
     web = WKWebView(frame: NSRect(x: 0, y: 0, width: 100, height: 100), configuration: config)
     at = try folder("web").appendingPathComponent("index.html")
     super.init()
-    try Data(("<!DOCTYPE html><body>" + body).utf8).write(to: at)
+    try (html ?? Data(("<!DOCTYPE html><body>" + body).utf8)).write(to: at)
     web.navigationDelegate = self
     await withCheckedContinuation { c in loaded = c; web.loadFileURL(at, allowingReadAccessTo: at.deletingLastPathComponent()) }
   }
@@ -265,6 +265,23 @@ func stays(_ r: Result<URL, AppInstaller.Trouble>, _ old: URL, _ why: String) th
     try same(try await two.js(ask, ["id": id, "bytes": b64]), "true"); two.bridge.forget(); try same(try await two.js(ask, ["id": id, "bytes": b64]), "no: Nothing to write", "after a new page")
     try fm.removeItem(at: file); try fm.createDirectory(at: file, withIntermediateDirectories: true)
     try same(try await two.js("return Object.keys((await ask('relink', { ids: [id] })).links).length", ["id": id]), "0", "a folder where the file was")
+  }),
+  ("the real page opens, compares and saves a file through the bridge", {
+    let dir = try folder("creatures"), file = dir.appendingPathComponent("rat-0.png"), links = try folder("links"), html = try Data(contentsOf: URL(fileURLWithPath: "index.html"))
+    let p = try await Page(links: links, html: html)
+    let made = try await p.js("const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.fillStyle = '#5aa046'; x.fillRect(3, 3, 10, 13); return c.toDataURL().split(',')[1]")
+    guard let png = Data(base64Encoded: made) else { throw Failed(why: made) }
+    try png.write(to: file); p.drop([file])
+    let draw = "const s = spr(); s.frames[0] = s.frames[0].slice(); s.frames[0].set([200, 40, 40, 255], (5 * 16 + n) * 4); commit(s, true); await saveNow(s); await new Promise(r => setTimeout(r, 300)); return !dialogOpen('clashModal') + ' ' + document.getElementById('status').textContent"
+    _ = try await p.js("const f = new File([Uint8Array.from(atob(png), c => c.charCodeAt(0))], 'rat-0.png', { type: 'image/png' }), h = await DataTransferItem.prototype.getAsFileSystemHandle.call({ getAsFile: () => f }); f.handle = h; openFiles([f], 'names'); await new Promise(r => setTimeout(r, 800)); return 1", ["png": made])
+    try same(try await p.js("return S.sprites.map(s => s.key).join()"), "rat")
+    let said = try await p.js(draw, ["n": 4]); try expect(said.hasPrefix("true Saved"), said)
+    let saved = try Data(contentsOf: file); try expect(saved != png, "the file was not written")
+    try png.write(to: file)   // something else puts the old picture back
+    let asked = try await p.js(draw, ["n": 5]); try expect(asked.hasPrefix("false"), "it did not ask: " + asked)
+    try expect(try Data(contentsOf: file) == png, "it wrote before asking")
+    _ = try await p.js("document.getElementById('bClMine').click(); await new Promise(r => setTimeout(r, 600)); return 1")
+    try expect(try Data(contentsOf: file) != png, "saving mine did not write")
   }),
   ("a handle reads what the file holds now", {
     let file = try write("one", try folder("art").appendingPathComponent("a.png")), p = try await Page(links: try folder("links")); p.drop([file])
