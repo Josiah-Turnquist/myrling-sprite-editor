@@ -12,7 +12,7 @@
 if (location.hash === '#forget') {
   try {
     localStorage.removeItem('eldermyr-sprite-editor-v1');
-    localStorage.removeItem('myrling-last-v1');
+    Object.keys(localStorage).forEach(function (k) { if (k.indexOf('myrling-last-v1') === 0) localStorage.removeItem(k); });
     indexedDB.deleteDatabase('myrling');
   } catch (e) { /* nothing to do */ }
 }
@@ -443,6 +443,16 @@ if (location.hash === '#forget') {
       <label class="hint" id="coSelRow" style="display:flex; align-items:center; gap:6px; margin:2px 0 4px"><input type="checkbox" id="coSel" style="margin:0"> Only inside the selected box</label>
       <div class="hint" id="coSays" style="margin:6px 0 4px; color:var(--text)"></div>
       <div class="row" style="margin-top:10px"><button id="bColGo" class="primary" style="width:100%">Apply</button></div>
+    </div>
+  </div>
+</div>
+<div id="clashModal" class="modal">
+  <div class="box" role="dialog" aria-labelledby="clHead">
+    <div class="mhd"><span id="clHead"></span><button id="bClashClose">Cancel</button></div>
+    <div class="pad">
+      <div class="hint" id="clSays"></div>
+      <div id="clList"></div>
+      <div class="row" style="margin-top:10px; flex-wrap:nowrap"><button id="bClTheirs" style="flex:1">Use the file&rsquo;s</button><button id="bClMine" class="danger" style="flex:1">Save mine over it</button></div>
     </div>
   </div>
 </div>

@@ -34,7 +34,10 @@
       dir: rec.dir || '',   // where the file really lives, so the page can say so
       path: rec.path || '',   // and the folder it was picked as part of, if one was
       getFile: function () {
-        return (rec.bytes ? Promise.resolve(bytesFromB64(rec.bytes)) : readBack({ op: 'read', id: rec.id })).then(function (b) {
+        // what came with the pick answers once; after that the file may have changed
+        var first = rec.bytes;
+        rec.bytes = null;
+        return (first ? Promise.resolve(bytesFromB64(first)) : readBack({ op: 'read', id: rec.id })).then(function (b) {
           return new File([b], rec.name, { type: 'image/png' });
         });
       },

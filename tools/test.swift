@@ -24,7 +24,8 @@ func read(_ url: URL) -> String {
   return text
 }
 let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".test.js") }.sorted()
-let scripts = [read(harness)] + names.map { read(folder.appendingPathComponent($0)) }
+// each file in braces of its own, so two of them can use the same name for something
+let scripts = [read(harness)] + names.map { "{\n" + read(folder.appendingPathComponent($0)) + "\n}" }
 
 // what the page throws while nobody is looking is a failure too
 let watch = """

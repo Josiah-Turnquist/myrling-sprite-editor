@@ -136,7 +136,7 @@ function takeLinks(s, among) {
   var old = fits.filter(same)[0], kept = !old;
   if (!old) old = fits.filter(function (x) { return x.opened; })[0];
   if (!old) return null;
-  old.handles = s.handles; old.opened = true;
+  old.handles = s.handles; old.opened = true; old.seen = s.seen;
   old.fileKey = s.fileKey; old.keepNames = s.keepNames; old.places = s.places;
   old.frames.forEach(function (f, i) { f.file = s.frames[i] ? s.frames[i].file : ''; });
   old.hist.forEach(function (h) { h.files = h.frames.map(function (f, i) { return s.frames[i] && s.frames[i].file || ''; }); });
@@ -165,6 +165,7 @@ function openGroups(groups, got) {
     s.bytes = g.items.map(function (d) { return d.size || 0; });   // the size of each file as it arrived
     s.handles = g.items.map(function (d) { return d.handle; }).filter(Boolean);  // the files themselves, for Save over
     if (s.handles.length) rememberPlace(s.handles[0], null, s.handles[0].dir || '');
+    g.items.forEach(function (d) { sawFile(s, d.file, pixelsHash(d)); });
     var back = takeLinks(s, here);
     if (back) { linked.push(back); return; }
     if (already[key]) again.push(key);

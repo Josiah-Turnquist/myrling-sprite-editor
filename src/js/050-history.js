@@ -40,7 +40,7 @@ function drawSaved() {
   var st = saveState(s);
   if (st === 'no' && s.outside) {
     pill.textContent = 'File changed'; pill.className = 'pill bad';
-    pill.title = 'Something other than Myrling changed the file since. Saving here writes over that.';
+    pill.title = 'Something other than Myrling changed the file. Press Save to compare.';
     return;
   }
   pill.textContent = SAVE_WORDS[st];

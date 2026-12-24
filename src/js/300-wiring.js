@@ -189,7 +189,7 @@ function pickPlace(s) {
       kin.concat(s).forEach(function (x) {
         // one just as it was opened, from a place nobody wrote down, is taken to be from here
         var home = x.disk && (x.disk.place === label || (!x.disk.place && x.opened && x.family === fam));
-        if (home) x.disk.place = label; else x.disk = null;
+        if (home) x.disk.place = label; else { x.disk = null; x.seen = null; }
         x.dest = { handle: dh, label: label };
         x.destWrote = null;   // nothing of this sprite is in the new folder yet
       });

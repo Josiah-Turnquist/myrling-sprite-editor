@@ -78,7 +78,7 @@ test('the last strokes survive a database that never got them', async (t) => {
 }, async (t) => {
   await t.until(() => S.sprites.length === 3, 'three sprites');
   t.is(S.sprites.map((s) => s.key), ['a', 'a-copy', 'b']); t.is(t.rows(S.sprites[2].frames[0], 4)[0], 'kbbb');
-  await t.until(() => localStorage.getItem(LAST_KEY) === null, 'the note is cleared'); t.is((await inDB()).length, 3);
+  await t.until(() => !Object.keys(localStorage).some((k) => k.indexOf(LAST_KEY) === 0), 'the note is cleared'); t.is((await inDB()).length, 3);
 });
 test('what another tab closed is written again by this one', async (t) => {
   t.add('a', [A]); t.add('b', [B]); await saveStore();

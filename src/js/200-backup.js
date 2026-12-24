@@ -7,9 +7,13 @@
 // It goes into the browser's database, a record a sprite, so a stroke writes the one
 // sprite it changed and one that cannot be kept does not cost you the others. It used to
 // be a single text in localStorage, which holds about 5 MB in all.
+//
+// Two tabs share it. Each one writes the sprites it changed and takes out the ones it closed,
+// and leaves the rest as they are. A sprite drawn on in both is kept twice, once as each tab
+// has it, because only you can say which is the one you want.
 // =====================================================================================
 var STORE_KEY = 'eldermyr-sprite-editor-v1';   // that text. Read once, to bring its sprites across
-var LAST_KEY = 'myrling-last-v1';              // the last few strokes; see lastWrite
+var LAST_KEY = 'myrling-last-v1';              // the last few strokes, one note a tab; see lastWrite
 var DB_NAME = 'myrling';
 var WRITER = Math.random().toString(36).slice(2);   // this page, as opposed to another tab
 
@@ -36,7 +40,7 @@ function openDB() {
     const r = indexedDB.open(DB_NAME, 1);
     r.onupgradeneeded = () => {
       r.result.createObjectStore('sprites', { keyPath: 'id' });
-      r.result.createObjectStore('about');   // one entry, 'now': the order, and who wrote it when
+      r.result.createObjectStore('about');   // one entry, 'now': the order, and what picture each one is
     };
     r.onsuccess = () => {
       // the browser may close it under us; the next save opens it again
@@ -63,7 +67,7 @@ function keptWords(s) {
     tid: s.tid || '', opened: !!s.opened,
     // false rather than null: a copy kept before this was tracked has null or nothing
     disk: saveState(s) === 'no' ? false : { at: s.disk.at, place: s.disk.place },
-    links: linksOf(s), destWrote: s.destWrote || null, places: s.places || null,
+    links: linksOf(s), seen: s.seen || null, destWrote: s.destWrote || null, places: s.places || null,
     files: s.fileKey ? s.frames.map(f => f.file || '') : null, fileKey: s.fileKey || '', keep: !!s.keepNames,
     sheetCur: s.sheetCur ? { cx: s.sheetCur.cx, cy: s.sheetCur.cy } : null,
     board: s.board && s.board.cols ? { cols: s.board.cols, rows: s.board.rows, cells: (s.board.cells || []).map(c => c ? { cx: c.cx, cy: c.cy } : null) } : null
@@ -89,7 +93,10 @@ function keptURI(s, i, k) {
 function keptNow(s) {
   const words = keptWords(s), keys = s.frames.map(f => frameHash(s, f));
   return {
-    s,
+    s, id: words.id,
+    // which picture it is, whatever frame or cell you happen to be on
+    pix: [s.key, s.family, s.w + 'x' + s.h].concat(keys).join(' '),
+    split() { words.id = this.id = (s._id = '', keptId(s)); },   // from here on a sprite of its own
     sig: keys.every(Boolean) ? JSON.stringify([words, keys]) : null,
     record() {
       const frames = keys.map((k, i) => keptURI(s, i, k));
@@ -128,20 +135,21 @@ function saveStore() {
   });
   return saving;
 }
+const KNOWN = new Map();   // id -> the picture the database had when this tab last read or wrote it
+let wiping = false;        // Forget all: other tabs' sprites go too
 async function keepAll() {
   freshenTiles();
   const at = Date.now(), all = S.sprites.map(keptNow), todo = all.filter(n => !isKept(n));
-  const about = { v: 1, at, by: WRITER, order: S.sprites.map(keptId), si: Math.max(0, S.si) };
-  const failed = [];
+  const failed = [], twice = [];
   let why = null;
-  try { await put(about, todo, all); }
+  try { twice.push(...await put(at, todo, all, true)); }
   catch (e) {
     // the whole write is undone when any of it fails. The connection may have gone stale,
     // or one picture may be too much, so each goes again on its own and only what really
     // will not go in is left out
     why = e;
-    for (const n of todo) { try { await put(about, [n], all); } catch (e2) { why = e2; failed.push(n.s.key); } }
-    if (!todo.length) { try { await put(about, [], all); why = null; } catch (e2) { why = e2; } }
+    for (const n of todo) { try { twice.push(...await put(at, [n], all)); } catch (e2) { why = e2; failed.push(n.s.key); } }
+    if (!todo.length) { try { await put(at, [], all); why = null; } catch (e2) { why = e2; } }
   }
   if (todo.length && !failed.length) why = null;
   if (!why || failed.length < todo.length) {
@@ -154,31 +162,58 @@ async function keepAll() {
   S.store.why = !why ? '' : (failed.length ? someOf(failed) + (failed.length === 1 ? ' is' : ' are') + ' not backed up: ' : 'The backup could not be written: ') +
     (room ? 'there is no room left in this browser.' : 'the browser would not keep it (' + (why.name || why) + ').') + ' Save or export ' + (failed.length === 1 ? 'it' : 'them') + ' to files.';
   if (why) say(S.store.why, 'bad');
+  else if (twice.length) say(someOf(twice) + (twice.length === 1 ? ' was' : ' were') + ' changed in another tab too. Both versions are backed up.', 'bad');
   drawKept();
 }
-// What is kept is what the last page to write had open, as it always was: with two tabs,
-// a record this page thinks is there may have been taken out by the other since, so then
-// everything is written again rather than only what changed here.
-async function put(about, some, all) {
+// Writes `some` of `all` that is open here, in one go or not at all, and says which of them
+// another tab had changed as well. missing: put back what is open here and another tab took out
+async function put(at, some, all, missing) {
   const db = await openDB();
-  let written = some;
+  let twice, wrote, pix;
   await new Promise((res, rej) => {
-    const tx = db.transaction(['sprites', 'about'], 'readwrite'), sprites = tx.objectStore('sprites');
+    const tx = db.transaction(['sprites', 'about'], 'readwrite'), sprites = tx.objectStore('sprites'), about = tx.objectStore('about');
     let broke = null;
     tx.oncomplete = res;
     tx.onabort = () => rej(broke || tx.error || new Error('stopped'));
     const guard = fn => ev => { try { fn(ev.target.result); } catch (e) { broke = e; tx.abort(); } };
-    tx.objectStore('about').get('now').onsuccess = guard(was => {
-      const mine = !was || was.by === WRITER || (was.by === S.store.by && was.at === S.store.from);
-      if (!mine) written = all;
-      written.forEach(n => sprites.put(n.record()));
-      sprites.getAllKeys().onsuccess = guard(keys => {
-        keys.forEach(id => { if (about.order.indexOf(id) < 0) sprites.delete(id); });
-        tx.objectStore('about').put(about, 'now');
+    about.get('now').onsuccess = guard(was => sprites.getAllKeys().onsuccess = guard(keys => {
+      const fine = !wiping && was && was.v === 1 && Array.isArray(was.order), theirs = (fine && was.pix) || {}, there = new Set(keys);
+      twice = []; wrote = []; pix = {};
+      all.forEach(n => {
+        const base = KNOWN.get(n.id), now = theirs[n.id];
+        if (some.indexOf(n) < 0 && !(missing && !there.has(n.id))) { if (there.has(n.id)) pix[n.id] = now || n.pix; return; }
+        if (there.has(n.id) && now && base && now !== base && now !== n.pix) {
+          // another tab has drawn on it since. If this one has not, theirs is the newer
+          if (n.pix === base) { pix[n.id] = now; wrote.push(n); return; }
+          twice.push(n.s.key);
+          KNOWN.delete(n.id);   // that one is theirs now, and closing this must not take it out
+          n.split();
+        }
+        sprites.put(n.record());
+        wrote.push(n);
+        pix[n.id] = n.pix;
       });
-    });
+      const mine = all.map(n => n.id), order = mine.filter(id => pix[id]);
+      // what is not open here: closed here, so it goes unless another tab changed it since, or
+      // never was open here, so it stays
+      if (fine) was.order.forEach(id => {
+        if (mine.indexOf(id) >= 0 || !there.has(id)) return;
+        if (KNOWN.has(id) && !(theirs[id] && KNOWN.get(id) && theirs[id] !== KNOWN.get(id))) return;
+        order.push(id); pix[id] = theirs[id] || '';
+      });
+      keys.forEach(id => { if (order.indexOf(id) < 0) sprites.delete(id); });
+      const on = spr();
+      about.put({ v: 1, at, order, si: Math.max(0, on ? order.indexOf(on._id) : 0), pix }, 'now');
+    }));
   });
-  written.forEach(n => { n.s._keptSig = n.sig; });
+  wiping = false;
+  wrote.forEach(n => { n.s._keptSig = n.sig; });
+  // one not written keeps what this tab knew of it, or a change another tab made meanwhile
+  // would pass for one this tab has seen
+  const was = new Map(KNOWN);
+  KNOWN.clear();
+  all.forEach(n => { if (pix[n.id]) KNOWN.set(n.id, wrote.indexOf(n) >= 0 ? n.pix : was.get(n.id) || pix[n.id]); });
+  return twice;
 }
 // The last chance to write, for the page that is closed mid-stroke. The database answers
 // later, and a page on its way out may not be there to hear, so the sprites it has not
@@ -186,12 +221,22 @@ async function put(about, some, all) {
 function lastWrite() {
   if (!(saveTimer || saving) || !S.store.on || S.store.stuck || restoring) return;
   try {
-    const now = S.sprites.map(keptNow).filter(n => !isKept(n)).map(n => n.record());
-    window.localStorage.setItem(LAST_KEY, JSON.stringify({ v: 1, at: Date.now(), order: S.sprites.map(keptId), si: Math.max(0, S.si), sprites: now }));
+    const all = S.sprites.map(keptNow), ids = all.map(n => n.id);
+    // each with the picture it was drawn over, to tell whether another tab got there first
+    const some = all.filter(n => !isKept(n)).map(n => ({ rec: n.record(), pix: n.pix, base: KNOWN.get(n.id) || '' }));
+    window.localStorage.setItem(LAST_KEY + '-' + WRITER, JSON.stringify({ v: 2, at: Date.now(), order: ids, si: Math.max(0, S.si), some,
+      gone: [...KNOWN.keys()].filter(id => ids.indexOf(id) < 0) }));
   } catch (e) { dropNote(); }   // too big for a note: the save below still has its chance
   saveStore();
 }
-function dropNote() { try { window.localStorage.removeItem(LAST_KEY); } catch (e) { /* nothing to do */ } }
+let notesRead = [];   // notes other pages left, which this one has taken in and not yet written
+function dropNote() {
+  try { [LAST_KEY + '-' + WRITER].concat(notesRead).forEach(k => window.localStorage.removeItem(k)); } catch (e) { /* nothing to do */ }
+  notesRead = [];
+}
+function notesLeft() {
+  try { return Object.keys(window.localStorage).filter(k => k.indexOf(LAST_KEY) === 0); } catch (e) { return []; }
+}
 
 // ---------- reading it back ----------
 function parsed(key) { try { return JSON.parse(window.localStorage.getItem(key)); } catch (e) { return null; } }
@@ -204,17 +249,37 @@ async function readKept() {
   const old = parsed(STORE_KEY), oldFine = !!old && old.v === 1 && Array.isArray(old.sprites);
   if (about && !(about.v === 1 && Array.isArray(about.order))) return 'stuck';
   if (!about && hasOld() && !oldFine) return 'stuck';
+  if (about) about.order.forEach(id => KNOWN.set(id, (about.pix || {})[id] || ''));
   // an older copy of this page, in another tab, may still be writing the old way
   if (oldFine && (!about || old.at > about.at)) return { at: old.at, si: old.si, sprites: old.sprites, moved: true };
-  const byId = new Map(records.map(r => [r.id, r]));
-  const note = parsed(LAST_KEY);
-  if (note && note.v === 1 && Array.isArray(note.order) && Array.isArray(note.sprites) && (!about || note.at > about.at)) {
-    note.sprites.forEach(r => { if (r && r.id) byId.set(r.id, r); });
-    return { at: note.at, si: note.si, sprites: note.order.map(id => byId.get(id)), moved: true };
-  }
-  if (!about) return null;
-  S.store.by = about.by; S.store.from = about.at;
-  return { at: about.at, si: about.si, sprites: about.order.map(id => byId.get(id)), moved: false };
+  const byId = new Map(records.map(r => [r.id, r])), pix = (about && about.pix) || {};
+  let order = about ? about.order.slice() : [], si = about ? about.si : 0, at = about ? about.at : 0, moved = false;
+  notesRead = notesLeft();
+  notesRead.map(parsed).filter(Boolean).sort((a, b) => a.at - b.at).forEach(note => {
+    if (!Array.isArray(note.order)) return;
+    let some = note.some;
+    // a note from before tabs were told apart is of everything that was open
+    if (note.v === 1) { if (!Array.isArray(note.sprites) || (about && note.at <= about.at)) return; some = note.sprites.map(rec => ({ rec })); order = []; }
+    if (!Array.isArray(some)) return;
+    const ids = note.order.slice();
+    some.forEach(n => {
+      if (!n || !n.rec || !n.rec.id) return;
+      const id = n.rec.id, now = byId.has(id) && pix[id];
+      if (now && n.pix && now === n.pix) return;   // it got there after all
+      if (now && n.base && now !== n.base) {
+        n.rec.id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        ids.splice(ids.indexOf(id) + 1, 0, n.rec.id);
+      }
+      byId.set(n.rec.id, n.rec);
+      moved = true;
+    });
+    (note.gone || []).forEach(id => { order = order.filter(x => x !== id); moved = true; });
+    if (ids.join() !== order.join()) moved = true;
+    order = ids.filter(id => byId.has(id)).concat(order.filter(id => ids.indexOf(id) < 0));
+    si = note.si; at = Math.max(at, note.at);
+  });
+  if (!about && !order.length) return null;
+  return { at, si, sprites: order.map(id => byId.get(id)), moved };
 }
 var loads = 0;   // Forget all while it is still coming back stops it
 async function loadStore() {
@@ -321,6 +386,7 @@ async function bringBack(rec) {
   }
   if (Array.isArray(rec.destWrote) && rec.destWrote.every(aFileName)) s.destWrote = rec.destWrote.slice();
   s.links = cleanLinks(rec.links);
+  if (rec.seen && typeof rec.seen === 'object') Object.keys(rec.seen).forEach(n => { if (aFileName(n) && /^\d+x\d+:-?\d+:-?\d+$/.test(rec.seen[n])) sawFile(s, n, rec.seen[n]); });
   if (rec.tilePitch) s.tilePitch = rec.tilePitch;
   if (rec.sheet && rec.sheet.cw > 0) s.sheet = { cw: rec.sheet.cw, ch: rec.sheet.ch, gap: rec.sheet.gap || 0, ox: rec.sheet.ox || 0, oy: rec.sheet.oy || 0 };
   if (rec.cellPitch) s.cellPitch = rec.cellPitch;
@@ -373,39 +439,32 @@ function relink(list) {
     return checkFiles(list);
   }).catch(function () { /* an app that cannot say: the files can still be opened again */ });
 }
-// is what each sprite's files hold what is on screen? Asked once, as the links come back:
-// the files can have been changed by something else since, and saving would write over it
-function checkFiles(list) {
-  var outside = [], changed = false;
-  return list.reduce(function (p, s) {
-    return p.then(function () {
-      if (S.sprites.indexOf(s) < 0 || isHeavy(s) || !(s.dest || s.handles.length)) return;
-      var sig = fileSig(s), disk = s.disk, names = s.dest ? exportNames(s) : placeNames(s);
-      return Promise.all(names.map(function (n, i) {
-        return (s.dest ? s.dest.handle.getFileHandle(n) : Promise.resolve(handleFor(s, n))).then(function (h) {
-          return h && h.getFile ? h.getFile().then(readPixels) : null;
-        }).then(function (d) {
-          if (!d) return 'none';
-          if (d.w !== s.w || d.h !== s.h) return 'other';
-          if (samePixels(d.px, s.frames[i])) return 'same';
-          var out = frameCanvas(s, i).getContext('2d').getImageData(0, 0, s.w, s.h).data;
-          return samePixels(d.px, new Uint8ClampedArray(out)) ? 'same' : 'other';
-        }, function () { return 'none'; });
-      })).then(function (r) {
-        if (s.disk !== disk || fileSig(s) !== sig) return;   // drawn on or saved meanwhile
-        var was = saveState(s), same = r.every(function (x) { return x === 'same'; });
-        if (same && was === 'no') { markDisk(s, 0, s.dest ? s.dest.label : s.handles[0].dir); changed = true; }
-        if (!same && was !== 'no') {
-          s.disk = null; changed = true;
-          if (r.indexOf('other') >= 0) { s.outside = true; outside.push(s.key); }
-        }
-      });
-    });
-  }, Promise.resolve()).then(function () {
-    if (changed) { scheduleSave(); redraw(); }
-    if (outside.length) say('Changed outside Myrling since you saved: ' + someOf(outside) + '. Saving here writes over that.', 'bad');
-  });
+// Is what each sprite's files hold what is on screen, and is it what Myrling last saw there?
+// Asked as the links come back, and of the sprite on screen whenever the window is
+// returned to, since that is when another program has had its turn.
+async function checkFiles(list) {
+  const outside = [];
+  for (const s of list) {
+    if (S.sprites.indexOf(s) < 0 || s.w * s.h > 1 << 20) continue;   // a save looks at the big ones too
+    const spots = spotsOf(s).filter(p => p.handle);
+    if (!spots.length || writing) continue;
+    const sig = fileSig(s), disk = s.disk, seen = s.seen, now = [];
+    for (const p of spots) now.push(await fileNow(p));
+    // drawn on or saved meanwhile, or nobody can say
+    if (writing || s.disk !== disk || s.seen !== seen || fileSig(s) !== sig || now.indexOf('locked') >= 0) continue;
+    const match = spots.map((p, j) => !!now[j] && (now[j].hash === pixelsHash({ w: s.w, h: s.h, px: s.frames[p.i] }) || now[j].hash === wouldWrite(s, p.i)));
+    const news = spots.some((p, j) => !match[j] && now[j] && seen && seen[p.name] && now[j].hash !== seen[p.name]);
+    const was = saveState(s), all = match.every(Boolean) && spots.length === s.frames.length, wasOut = s.outside;
+    spots.forEach((p, j) => { if (match[j] && !(seen && seen[p.name] === now[j].hash)) sawFile(s, p.name, now[j].hash); });
+    if (all && was === 'no') markDisk(s, 0, s.dest ? s.dest.label : s.handles[0].dir);
+    if (!all && was !== 'no') s.disk = null;
+    s.outside = news || (!all && was !== 'no' && now.some((d, j) => d && !match[j]));
+    if (s.outside && !wasOut) outside.push(s.key);
+    if (s.disk !== disk || s.seen !== seen || s.outside !== wasOut) changed(s);
+  }
+  if (outside.length) say('Changed outside Myrling: ' + someOf(outside) + '. Save compares the two before it writes.', 'bad');
 }
+window.addEventListener('focus', function () { if (spr() && !restoring) checkFiles([spr()]); });
 function when(ms) {
   if (!ms) return 'earlier';
   var d = new Date(ms), now = new Date();
@@ -468,6 +527,7 @@ function forgetAll() {
   dropSelection(true);   // whatever was floating went with its sprite
   setPlaying(false);
   selectSprite(-1);
+  wiping = true;
   saveStore();   // nothing is open, so that is what is kept
   say('Forgotten. Nothing is open and nothing is kept.', 'good');
 }

@@ -243,6 +243,13 @@
     padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
   }
   .modal .pad{padding:10px}
+  #clList{margin-top:8px}
+  .clrow{display:flex; gap:10px; margin-bottom:8px}
+  .clrow figure{flex:1; margin:0; text-align:center; font-size:11px; color:var(--dim)}
+  .clrow canvas,.clrow figure > div{width:128px; height:128px; margin:0 auto; border-radius:4px; image-rendering:pixelated; display:flex; align-items:center;
+    background:repeating-conic-gradient(#2a2e36 0 25%, #1d2026 0 50%) 0 0/12px 12px}
+  .clrow canvas{display:block}
+  .clrow figcaption{margin-top:4px}
   #aiModal .box{width:min(520px,94vw)}
   #aiModal .master{padding:4px 0}
   .airow{padding:8px 0; border-top:1px solid var(--line)}
