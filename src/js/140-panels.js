@@ -12,7 +12,7 @@ function moveSprite(from, to) {
   S.sprites.splice(to, 0, s);
   // the sprite you were working on stays the one you are working on
   S.si = S.si === from ? to : (S.si > from && S.si <= to ? S.si - 1 : (S.si >= to && S.si < from ? S.si + 1 : S.si));
-  scheduleSave(); redraw();
+  changed();
   say('Moved ' + s.key + ' to spot ' + (to + 1) + ' in the list', 'good');
 }
 function drawStrip() {
@@ -118,7 +118,7 @@ function closeSprite(i) {
   freshenTiles();   // the ground keeps what it looked like last
   S.sprites.splice(i, 1);
   selectSprite(Math.min(S.si >= i ? S.si - (S.si === i ? 0 : 1) : S.si, S.sprites.length - 1));
-  scheduleSave();
+  changed();
   say('Closed ' + gone + '. It is not kept any more.', 'good');
 }
 function drawFrames() {
@@ -210,7 +210,7 @@ function drawFrames() {
     b.onclick = fn; b.title = title;
     acts.appendChild(b);
   };
-  mk('add', 'Add', function () { dropSelection(); s.frames.push(blank(s.w, s.h)); s.cur = s.frames.length - 1; commit(); redraw(); }, 'Add a blank frame after the last');
+  mk('add', 'Add', function () { dropSelection(); s.frames.push(blank(s.w, s.h)); s.cur = s.frames.length - 1; commit(); }, 'Add a blank frame after the last');
   mk('copy', 'Copy', copyFrame, 'Copy this frame, to paste here or into another sprite. Cmd+C with a frame clicked does this too.');
   mk('paste', 'Paste', pasteFrame, 'Put the copied frame after this one. Cmd+V with a frame clicked does this too.');
   var pasteBtn = acts.querySelector('.fbtn.paste');
@@ -259,7 +259,7 @@ function duplicateFrame(i) {
   dropSelection();
   s.frames.splice(i + 1, 0, s.frames[i].slice());
   s.cur = i + 1;
-  commit(); redraw();
+  commit();
   say('Frame ' + i + ' duplicated as frame ' + (i + 1), 'good');
 }
 function duplicateSprite(i) {
@@ -277,9 +277,17 @@ function duplicateSprite(i) {
   freshHistory(c);
   S.sprites.splice(i + 1, 0, c);
   selectSprite(i + 1);
-  scheduleSave();
+  changed();
   say('Duplicated ' + src.key + ' as ' + key + '. Rename it before saving.', 'good');
 }
+// a row let go of outside its list: nothing moves. Says whether there was one
+function dropRow() {
+  if (frameDrag === null && spriteDrag === null) return false;
+  frameDrag = spriteDrag = null;
+  drawFrames(); drawStrip();
+  return true;
+}
+function leaveFrames() { if (frameFocus) { frameFocus = false; $('frames').className = ''; } }
 var frameDrag = null;   // the frame being dragged along the row, by index
 var FRAME_CLIP = null;  // one copied frame, for pasting here or into another sprite; `after`
                         // is the box CLIP of the moment, so Cmd+V can tell which came last
@@ -300,14 +308,14 @@ function pasteFrame() {
   // a cut frame put back into its own sprite is the same frame moved, so its file comes too
   var put = FRAME_CLIP.px.slice();
   if (FRAME_CLIP.of === s && !s.frames.some(function (f) { return f.file === FRAME_CLIP.file; })) sameFile(put, FRAME_CLIP);
-  dropSelection(); s.frames.splice(s.cur + 1, 0, put); s.cur++; commit(); checkAlpha(); redraw();
+  dropSelection(); s.frames.splice(s.cur + 1, 0, put); s.cur++; commit();
   say('Pasted after frame ' + (s.cur - 1) + (FRAME_CLIP.from !== s.key ? ', from ' + FRAME_CLIP.from : ''), 'good');
 }
 function deleteFrame() {
   var s = spr(); if (!s) return;
   if (s.frames.length < 2) { say('A sprite needs at least one frame', 'bad'); return; }
   var was = s.cur;
-  dropSelection(); s.frames.splice(s.cur, 1); s.cur = Math.min(s.cur, s.frames.length - 1); commit(); checkAlpha(); redraw();
+  dropSelection(); s.frames.splice(s.cur, 1); s.cur = Math.min(s.cur, s.frames.length - 1); commit();
   say('Deleted frame ' + was + '. Undo brings it back.', 'good');
 }
 function cutFrame() {
@@ -315,7 +323,7 @@ function cutFrame() {
   if (s.frames.length < 2) { say('A sprite needs at least one frame. Copied it instead.', 'bad'); copyFrame(); return; }
   FRAME_CLIP = { w: s.w, h: s.h, px: s.frames[s.cur].slice(), from: s.key, n: s.cur, after: CLIP, file: s.frames[s.cur].file, of: s };
   var was = s.cur;
-  dropSelection(); s.frames.splice(s.cur, 1); s.cur = Math.min(s.cur, s.frames.length - 1); commit(); checkAlpha(); redraw();
+  dropSelection(); s.frames.splice(s.cur, 1); s.cur = Math.min(s.cur, s.frames.length - 1); commit();
   say('Cut frame ' + was + '. Paste puts it back after the current frame, here or in another sprite.', 'good');
 }
 function moveFrame(from, to) {
@@ -326,7 +334,7 @@ function moveFrame(from, to) {
   if (to > from) to--;
   s.frames.splice(to, 0, f);
   s.cur = to;
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Frame moved to spot ' + to + '. The numbers follow the new order.', 'good');
 }
 
@@ -425,9 +433,10 @@ function frameStats(s, i) {
   var f = s.frames[i], step = s.hist && s.hist[s.hi], held = step && step.frames[i];
   var c = s._fst || (s._fst = []);
   if (c.length > s.frames.length) c.length = s.frames.length;
-  if (c[i] && c[i].held === held && samePixels(f, held)) return c[i].st;
+  var same = !!held && samePacked(f, s.w, s.h, held);
+  if (same && c[i] && c[i].held === held) return c[i].st;
   var st = countFrame(f);
-  c[i] = held && samePixels(f, held) ? { held: held, st: st } : null;
+  c[i] = same ? { held: held, st: st } : null;
   return st;
 }
 

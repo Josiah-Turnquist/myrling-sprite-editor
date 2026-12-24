@@ -1,5 +1,6 @@
 // ---------- painting the ground ----------
 var groundEditing = false, groundBrush = null, groundDrag = 0, groundSig = '', mapUndo = [];
+function setBrush(t) { groundBrush = t; }
 function saveMap() {
   // a tile nothing uses any more is not worth its room
   var used = [], to = {};
@@ -56,7 +57,7 @@ function drawGroundTiles() {
       var im = new Image(), now = liveTile(t);
       im.src = now ? now.toDataURL('image/png') : t.u; im.className = sameTile(t, groundBrush) ? 'on' : ''; im.title = name + ' ' + i; im.draggable = false;
       asButton(im, name + ' ' + i);
-      im.onclick = function () { groundBrush = t; drawGroundTiles(); };
+      im.onclick = function () { setBrush(t); drawGroundTiles(); };
       r.appendChild(im);
     });
     box.appendChild(l); box.appendChild(r);

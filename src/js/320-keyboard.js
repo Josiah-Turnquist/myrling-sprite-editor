@@ -1,9 +1,6 @@
 dialog('settings', closeSettings);
 $('bKeysReset').onclick = function () {
-  KEYS = {};
-  for (var a in KEY_DEFAULTS) KEYS[a] = KEY_DEFAULTS[a];
-  keyWait = null;
-  saveKeys(); drawKeys(); buildTools(); drawMirrorRow();
+  usualKeys(); drawKeys(); buildTools(); drawMirrorRow();
   say('The keys are back to the usual ones', 'good');
 };
 $('bSnap').onclick = snapAlpha;
@@ -66,8 +63,7 @@ window.addEventListener('dragover', function (e) { e.preventDefault(); });
 window.addEventListener('dragleave', function () { if (--dragDepth <= 0) { dragDepth = 0; $('drop').className = ''; } });
 window.addEventListener('drop', function (e) {
   e.preventDefault(); dragDepth = 0; $('drop').className = '';
-  if (frameDrag !== null) { frameDrag = null; drawFrames(); return; }   // let go outside the row: nothing moves
-  if (spriteDrag !== null) { spriteDrag = null; drawStrip(); return; }
+  if (dropRow()) return;
   var dt = e.dataTransfer;
   if (!dt) return;
   // let go over the frames row, with a sprite open, they are more frames for it. The veil
@@ -99,7 +95,7 @@ window.addEventListener('keydown', function (e) {
   var el = e.target, t = el.tagName;
   if ((e.metaKey || e.ctrlKey) && !e.altKey && String(e.key).toLowerCase() === 's') {
     e.preventDefault();
-    if (keyWait) { keyWait = null; drawKeys(); }
+    stopKeyWait();
     if (drag) endDrag();
     if ((t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') && el.blur) el.blur();   // fires its change first
     // and should the change not have fired (a value put in by autofill or a script), the
@@ -115,7 +111,7 @@ window.addEventListener('keydown', function (e) {
   // menu, which carries the same shortcuts, zoomed a second step
   if ((e.metaKey || e.ctrlKey) && !e.altKey && /^[-+=_0]$/.test(e.key) && spr()) {
     e.preventDefault();
-    if (keyWait) { keyWait = null; drawKeys(); }
+    stopKeyWait();
     if (e.key === '0') $('zoomLabel').click();
     else if (e.key === '-' || e.key === '_') $('zOut').click();
     else $('zIn').click();
@@ -136,7 +132,7 @@ window.addEventListener('keydown', function (e) {
   if (keyWait) {
     if (bare) return;
     if (!meta) { e.preventDefault(); assignKey(e.key); return; }
-    keyWait = null; drawKeys();
+    stopKeyWait();
   }
   // the keyboard's own presses: Enter or Space on a focused button, or on a row acting as
   // one, presses it, and the arrows walk a row of choices. Only for focus the keyboard put
@@ -249,7 +245,7 @@ window.addEventListener('keydown', function (e) {
 window.addEventListener('keyup', function (e) {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     settleNudge();
-    commit();
+    commit(null, true);
   }
 });
 window.addEventListener('resize', function () { if (spr()) { paintCanvas(); fitStagebar(); } drawPreview(); });

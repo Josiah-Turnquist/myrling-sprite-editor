@@ -39,7 +39,7 @@ function exportAll(force) {
   s.key = cleanName($('key').value) || 'sprite';
   s.family = cleanName($('family').value) || 'creatures';
   $('key').value = s.key; $('key').title = s.key; $('family').value = s.family;
-  touched(s); scheduleSave();
+  changed(s);
 
   var r = fullCheck(s);
   if (r.bad.length && !force) {
@@ -63,8 +63,7 @@ function exportAll(force) {
     if (counts) wroteDisk(s, sig, 'your Downloads folder');
     say('Downloaded ' + (idx.length > 1 ? idx.length + ' files' : names[idx[0]]) + '. Move ' + (idx.length > 1 ? 'them' : 'it') + ' into art-live/' + s.family + '/, then run npm run pack-art.' +
       (soft ? ' ' + soft + ' part see-through pixels were made solid.' : ''), 'good');
-    scheduleSave();
-    redraw();
+    changed(s);
   }, function (err) {
     say('Could not make ' + (err && err.message || 'the PNG') + '. The browser would not encode it.', 'bad');
   });
@@ -117,7 +116,7 @@ function saveOver(force) {
   s.key = cleanName($('key').value) || 'sprite';
   s.family = cleanName($('family').value) || 'creatures';
   $('key').value = s.key; $('key').title = s.key; $('family').value = s.family;
-  touched(s); scheduleSave();
+  changed(s);
 
   var r = fullCheck(s);
   if (r.bad.length && !force) {
@@ -128,7 +127,7 @@ function saveOver(force) {
   }
   // the name changed under the button between redraws: fall back to plain export
   if (!hasPlace(s)) { exportAll(force); return false; }
-  writeSprite(s).then(function (res) { say(res.msg, res.tone); scheduleSave(); redraw(); });
+  writeSprite(s).then(function (res) { say(res.msg, res.tone); changed(s); });
   return false;
 }
 // somewhere Save can write without asking: a chosen folder, or files of these names
@@ -260,7 +259,7 @@ function saveAll() {
     if (failed.length) msg += (msg ? ' ' : '') + 'Could not write ' + someOf(failed) + '. Open ' + (failed.length === 1 ? 'it' : 'each') + ' and press Save to see why.';
     var left = leftWords(nowhere, refused, outside, twin);
     say(msg + (left ? ' ' + left : ''), failed.length || left ? 'bad' : 'good');
-    scheduleSave(); redraw();
+    changed();
   });
 }
 function leftWords(nowhere, refused, outside, twin) {

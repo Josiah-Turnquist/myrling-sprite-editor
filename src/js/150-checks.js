@@ -139,11 +139,13 @@ function strayCells(s, f) {
 // skips the colour count on a large picture to stay quick while you draw, but a refusal
 // the packer would make cannot be skipped on the way out, or a 40-colour picture over
 // 128 px square would be saved without a word
-function fullCheck(s) {
+var deepCheck = false;
+function inDepth(fn) {
   var was = deepCheck;
   deepCheck = true;
-  try { return checkSprite(s); } finally { deepCheck = was; }
+  try { return fn(); } finally { deepCheck = was; }
 }
+function fullCheck(s) { return inDepth(function () { return checkSprite(s); }); }
 function checkSprite(s) {
   var bad = [], warn = [], ok = [], note = [];
   // every frame's counts, each proved against its step once (see frameStats) and read by
@@ -346,7 +348,6 @@ function checkSprite(s) {
 // The open sprite is measured live on every redraw, because that is what makes the panel
 // useful while you draw. The others in the list only need their red dot, so they are
 // measured once and kept until they change.
-var CURCHK = null;
 function checkCached(s) {
   if (s._chk && s._chkRev === s._rev) return s._chk;
   s._chk = checkSprite(s); s._chkRev = s._rev;
@@ -396,6 +397,7 @@ function drawLook(s, r) {
   else badge.style.display = 'none';
 }
 var rulesEditing = false;
+$('bEditRules').onclick = function () { rulesEditing = !rulesEditing; drawRulesEdit(); };
 function drawRulesEdit() {
   $('rulesEdit').style.display = rulesEditing ? '' : 'none';
   $('checks').style.display = rulesEditing ? 'none' : '';

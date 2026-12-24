@@ -20,10 +20,6 @@ var S = {
 var cv = $('cv'), ctx = cv.getContext('2d');
 var pv = $('preview'), pctx = pv.getContext('2d');
 var off = document.createElement('canvas'), octx = off.getContext('2d', { willReadFrequently: true });
-var blitF = null;     // last frame drawn into `off`; one slot, so a redraw can reuse it
-var canvasRaf = 0;    // coalesces paint-only redraws while a stroke is in flight
-var viewW = 0, viewH = 0, viewDpr = 0;
-var chkTile = null;
 
 // Zoom is 1–48, the same for a 16 px creature and a 1000 px picture. The canvas
 // itself is only ever as big as the visible hole in the window: the wrap scrolls
@@ -37,7 +33,6 @@ var MAX_SIDE = 4096, MAX_ZOOM = 48, PAL_MAX = 64, MAX_BACK = 4096;
 // them on every redraw is what froze the app on open, not zoom.
 var HEAVY_PX = 128 * 128;
 function isHeavy(s) { return !!(s && s.w * s.h > HEAVY_PX); }
-var panelTimer = null, deepCheck = false;
 
 function spr() { return S.si >= 0 ? S.sprites[S.si] : null; }
 function frm() { var s = spr(); return s ? s.frames[s.cur] : null; }

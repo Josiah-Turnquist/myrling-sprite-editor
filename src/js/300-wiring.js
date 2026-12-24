@@ -130,7 +130,7 @@ $('bNew').onclick = function () {
   defaultDest(made);
   S.sprites.push(made);
   selectSprite(S.sprites.length - 1);
-  scheduleSave();
+  changed();
   say('New blank sprite, ' + n + ' by ' + n + (made.dest ? '. Save puts it in ' + made.dest.label : ''));
 };
 $('bExport').onclick = function () { exportAll(false); };
@@ -165,7 +165,7 @@ $('key').onchange = function () {
   var was = s.key;
   s.key = cleanName($('key').value) || 'sprite';
   $('key').value = s.key; $('key').title = s.key;
-  touched(s); scheduleSave(); redraw();
+  changed(s);
   // two sprites of one name write the same files, and the second save quietly wins
   var twin = S.sprites.some(function (x) { return x !== s && x.key === s.key; });
   if (twin && s.key !== was) say('Another open sprite is called ' + s.key + ' too. Saving either writes the same files, so rename one of them.', 'bad');
@@ -174,8 +174,8 @@ $('family').oninput = function () { drawPathBar(); };
 $('family').onchange = function () {
   var f = cleanName($('family').value) || 'creatures';
   $('family').value = f;
-  var s = spr(); if (s) { s.family = f; touched(s); scheduleSave(); }
-  redraw();
+  var s = spr(); if (s) s.family = f;
+  changed(s);
 };
 // picks the folder a sprite saves into, and says whether one was picked
 function pickPlace(s) {
@@ -194,7 +194,7 @@ function pickPlace(s) {
         x.destWrote = null;   // nothing of this sprite is in the new folder yet
       });
       rememberPlace(dh, dh, label);
-      scheduleSave(); redraw();
+      changed(s);
       // where the folder can be read, look rather than suppose
       if (dh.id || !document.documentElement.classList.contains('mac')) checkFiles(kin);
       say('Saving goes to ' + label + ' now, and new sprites go there too.' +
@@ -249,8 +249,7 @@ $('tilePitch').oninput = function () {
   // on a sheet the number is the cell's pitch, and the whole picture's is left alone
   var g = sheetOf(s);
   if (g) s.cellPitch = Math.min(g.cw, v); else s.tilePitch = Math.min(s.w, v);
-  scheduleSave();
-  redraw();   // the lap is what the tile and edge checks measure, so they follow it too
+  changed(s);   // the lap is what the tile and edge checks measure, so they follow it too
 };
 $('bRowVariants').onclick = function () {
   UI.rowVariants = UI.rowVariants === false; saveUI();
@@ -340,7 +339,6 @@ $('lookPill').onclick = function () {
   }
 };
 $('bPlay2').onclick = function () { setPlaying(!S.playing); };
-$('bEditRefs').onclick = function () { refsEditing = !refsEditing; drawRefs(); };
 $('bAddRef').onclick = function () { addRefSprite($('refDraft').value); $('refDraft').value = ''; };
 $('refDraft').onkeydown = function (e) { if (e.key === 'Enter') { addRefSprite(this.value); this.value = ''; } };
 $('bRefPng').onclick = function () { pickArt(function (all) { all.forEach(function (d) { addRefPng(d.label, d.uri); }); }); };
@@ -362,14 +360,14 @@ $('bGroundAdd').onclick = function () {
   pickArt(function (all) {
     var add = [].concat.apply([], all.map(cutTiles)).filter(function (t) { return !MAP.mine.some(function (m) { return sameTile(m, t); }); });
     MAP.mine = add.concat(MAP.mine).slice(0, 256);
-    if (add.length) groundBrush = add[0];
+    if (add.length) setBrush(add[0]);
     saveMap(); drawGroundTiles(); $('groundTiles').scrollTop = 0;
     say(add.length ? 'Added ' + add.length + (add.length === 1 ? ' tile' : ' tiles') : 'Those tiles are in the palette already', 'good');
   });
 };
 $('refFile').onchange = function (e) {
-  var files = Array.prototype.slice.call(e.target.files), then = artFor;
-  e.target.value = ''; artFor = null;
+  var files = Array.prototype.slice.call(e.target.files), then = artWanted();
+  e.target.value = '';
   if (!files.length || !then) return;
   readAll(files).then(function (got) {
     got.good.sort(inOrder).forEach(function (d) {
@@ -380,7 +378,6 @@ $('refFile').onchange = function (e) {
     if (got.bad.length) say('Could not read ' + someOf(got.bad), 'bad');
   });
 };
-$('bEditRules').onclick = function () { rulesEditing = !rulesEditing; drawRulesEdit(); };
 $('bAddRule').onclick = function () {
   var n = $('ruleDraft').value.trim(); if (!n) return;
   UI.customRules = customRules(); UI.customRules.push({ id: 'c' + Date.now(), name: n, on: true });

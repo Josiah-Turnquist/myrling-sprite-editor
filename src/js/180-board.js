@@ -2,6 +2,7 @@
 // A field of one tile says whether that tile repeats. It says nothing about whether grass
 // meets the grass-to-sand edge, or whether the corners turn. The board is a small map you
 // paint with cells, drawn at the game's pitch so the laps overlap as they will in play.
+var PV_DPR = 1;   // screen pixels to one of the preview's
 var BOARD_SIZES = [[6, 4], [10, 6], [16, 9]];
 function boardOf(s) {
   if (!sheetOf(s)) return null;
@@ -11,10 +12,12 @@ function boardOf(s) {
   b.cells.length = b.cols * b.rows;
   return b;
 }
+// the board is kept with the sprite but is no part of its picture, so only the preview follows
+function boardChanged() { scheduleSave(); drawPreview(); }
 function clearBoard() {
   var s = spr(), b = boardOf(s); if (!b) return;
   b.cells = new Array(b.cols * b.rows);
-  scheduleSave(); drawPreview();
+  boardChanged();
 }
 // scattered with the same hash the game uses, so a filled board looks like a piece of map
 function fillBoard() {
@@ -26,7 +29,7 @@ function fillBoard() {
   for (var i = 0; i < b.cols * b.rows; i++) {
     b.cells[i] = pool[variantAt(i % b.cols, Math.floor(i / b.cols), pool.length)];
   }
-  scheduleSave(); drawPreview();
+  boardChanged();
 }
 function paintBoard(i, what) {
   var s = spr(), b = boardOf(s); if (!b) return;
@@ -35,7 +38,7 @@ function paintBoard(i, what) {
   var was = b.cells[i] || null;
   if ((!was && !what) || (was && what && was.cx === what.cx && was.cy === what.cy)) return;
   b.cells[i] = what ? { cx: what.cx, cy: what.cy } : null;
-  scheduleSave(); drawPreview();
+  boardChanged();
 }
 function cycleBoardSize() {
   var s = spr(), b = boardOf(s); if (!b) return;
@@ -49,7 +52,7 @@ function cycleBoardSize() {
   for (var y = 0; y < b.rows; y++) for (var x = 0; x < b.cols; x++) {
     if (x < wc) b.cells[y * b.cols + x] = was[y * wc + x] || null;
   }
-  scheduleSave(); drawPreview();
+  boardChanged();
 }
 // where the board landed last time it was drawn, so a click can be turned back into a square
 var BOARD_GEO = null;
@@ -302,6 +305,7 @@ function drawPreview() {
 }
 // the reference list, in edit mode
 var refsEditing = false;
+$('bEditRefs').onclick = function () { refsEditing = !refsEditing; drawRefs(); };
 function refSize(r) { return r.x >= 0.25 && r.x <= 8 ? +r.x : 1; }
 function drawRefs() {
   $('refsEdit').style.display = refsEditing ? '' : 'none';
@@ -413,6 +417,7 @@ function freshenTiles() {
 // the PNG picker, for whichever of these asked: hands over every picture that could be read
 var artFor = null;
 function pickArt(then) { artFor = then; $('refFile').click(); }
+function artWanted() { var then = artFor; artFor = null; return then; }
 // the open sprite first, then the newest; a menu longer than this is a list to hunt through
 function menuSprites() { var s = spr(); return (s ? [s] : []).concat(S.sprites.filter(function (x) { return x !== s; }).reverse()).slice(0, 8); }
 function groundMenu(e, g) {

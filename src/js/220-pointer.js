@@ -3,6 +3,10 @@
 var MAC = /Mac/.test(navigator.platform || '') || /Macintosh/.test(navigator.userAgent || '');
 function secondary(e) { return e.button === 2 || (e.button === 0 && e.ctrlKey && MAC); }
 var drag = null;
+var strokeSeen = null;   // marks pixels already blended in the stroke under way
+var sprayTimer = null;   // keeps a held spray puffing while the pointer stands still
+var clipCell = null;     // the rect a stroke is penned into, set at pointerdown, null when off
+function unpen() { clipCell = null; }
 var dragPid = null;   // the pointer that started the stroke; another cannot steer or end it
 function pxAt(e) {
   var r = $('canvasSizer').getBoundingClientRect();
@@ -28,7 +32,7 @@ stage.addEventListener('pointerdown', function (e) {
   // the first stroke rather than orphaning it, and its spray timer with it
   if (drag) endDrag();
   dragPid = e.pointerId;
-  if (frameFocus) { frameFocus = false; $('frames').className = ''; }
+  leaveFrames();
   var p = pxAt(e);
   // the press marks the cell it lands in, whatever the tool, and with In cell on it
   // pens the whole stroke there. A press in a gutter pens nothing.
@@ -44,7 +48,7 @@ stage.addEventListener('pointerdown', function (e) {
   // would leave the press drawing nothing at all
   try { stage.setPointerCapture(e.pointerId); } catch (err) { /* the moves still land while over the stage */ }
   if (S.tool === 'pick') { clipCell = null; eyedrop(p.x, p.y); return; }
-  if (S.tool === 'fill') { mirrorFill(p.x, p.y, secondary(e)); clipCell = null; commit(); redraw(); return; }
+  if (S.tool === 'fill') { mirrorFill(p.x, p.y, secondary(e)); clipCell = null; commit(null, true); return; }
   if (S.tool === 'select') {
     if (S.sel && ptInSel(p.x, p.y)) {
       if (!lift) beginLift();
@@ -177,10 +181,7 @@ function endDrag(e) {
   strokeSeen = null;
   clipCell = null;
   var was = drag.mode, on = drag.s; drag = null;
-  // a commit that makes a step has redrawn already; redrawing again ran every panel a
-  // second time for nothing
-  var made = (was === 'draw' || was === 'move' || was === 'line' || was === 'square' || was === 'spray') && commit(on);
-  if (!made) redraw();
+  if (was === 'draw' || was === 'move' || was === 'line' || was === 'square' || was === 'spray') commit(on, true); else redraw();
 }
 stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
@@ -236,7 +237,7 @@ function zoomAt(nz, cx, cy) {
   wrap.scrollTop += (r2.top + py * nz) - cy;
   // only the canvas and its zoom label change with the zoom. A whole redraw ran the
   // checks, the preview and every thumbnail on each notch of the wheel
-  if (canvasRaf) { cancelAnimationFrame(canvasRaf); canvasRaf = 0; }
+  dropPaint();
   paintCanvas();
 }
 

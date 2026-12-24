@@ -65,7 +65,7 @@ function growSheet() {
   var ow = s.w, oh = s.h;
   closeSheetModal();
   setSheet(s, v.cw, v.ch, v.gap, v.ox, v.oy, true);   // the resize below commits both at once
-  if (nw === ow && nh === oh) { commit(s); redraw(); say('Already ' + cols + ' × ' + rows + ' cells', 'good'); return; }
+  if (nw === ow && nh === oh) { commit(s); say('Already ' + cols + ' × ' + rows + ' cells', 'good'); return; }
   resizeCanvas(nw, nh, 0, 0);
   say('Ruled ' + cols + ' × ' + rows + ' cells of ' + v.cw + ' by ' + v.ch + ' on a ' + nw + ' by ' + nh + ' canvas' +
     (nw < ow || nh < oh ? '. Some of the picture was cut away; undo takes it back.' : ''), 'good');
@@ -142,7 +142,7 @@ function splitSheet(s, how) {
   var where = at < 0 ? S.sprites.length : at + 1;
   Array.prototype.splice.apply(S.sprites, [where, 0].concat(made));
   selectSprite(where);
-  scheduleSave();
+  changed();
   say('Split ' + s.key + ' into ' + made.length + (made.length === 1 ? ' sprite' : ' sprites') +
     ', ' + frames + (frames === 1 ? ' frame' : ' frames') + ' in all. Rename them before you save; the game reads the name.', 'good');
 }
@@ -185,7 +185,7 @@ function newSheet(cw, cols, rows, key) {
   defaultDest(s);
   S.sprites.push(s);
   selectSprite(S.sprites.length - 1);
-  scheduleSave();
+  changed();
   say('New tilesheet ' + s.key + ', ' + cols + ' \u00d7 ' + rows + ' cells of ' + cw + ' px: ' + w + ' by ' + h +
     (s.dest ? '. Save puts it in ' + s.dest.label : ''), 'good');
   return s;
@@ -284,18 +284,16 @@ function addToSheet(sprites, target) {
     });
   });
   t.bytes = [];
-  touched(t);
   if (!target) {
-    t.hist = [snapshot(t)]; t.hi = 0;   // a fresh sheet has nothing behind it to undo to
+    freshHistory(t);   // a fresh sheet has nothing behind it to undo to
     defaultDest(t);
     S.sprites.push(t);
     selectSprite(S.sprites.length - 1);
-    scheduleSave();
+    changed(t);
   } else {
     commit();
-    if (grew) fitZoom();
+    if (grew) { fitZoom(); redraw(); }
   }
-  checkAlpha(); redraw();
   // counted from 0, the way the cells, the preview and the split names count them
   var rowTxt = sprites.length === 1 ? 'row ' + row0
     : 'rows ' + row0 + '\u2013' + (row0 + sprites.length - 1);

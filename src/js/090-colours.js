@@ -101,7 +101,7 @@ function drawColModal() {
   // the sprite on screen shows it; the others in the folder only when Apply is pressed
   var rule = colourRule(), res = coRun(coTargets(), rule);
   var mine = res.filter(function (x) { return x.s === s; })[0];
-  s.frames = mine.frames; touched(s); redraw();
+  tryOn(s, mine.frames);
   var frames = 0, sprites = 0;
   res.forEach(function (x) { frames += x.changed; if (x.changed) sprites++; });
   $('coSays').textContent = !rule ? (m === 'swap' ? 'Pick a colour and what it becomes.' : 'Nothing to change yet.')
@@ -113,7 +113,7 @@ function drawColModal() {
 function openColModal() {
   var s = spr(); if (!s) { say('Nothing open', 'bad'); return; }
   // pixels on the move are set down first, so they change with the rest; the box stays
-  if (lift) { var on = lift.s; lift = null; commit(on); }
+  setDown();
   CO = { s: s, frames: s.frames.slice(), from: null };
   var cols = colourList(s, 'all').slice(0, 96), box = $('coFrom');
   box.innerHTML = '';
@@ -141,8 +141,8 @@ function openColModal() {
 function closeColModal() {
   if (!dialogOpen('colModal')) return;
   hideDialog('colModal');
-  if (CO && S.sprites.indexOf(CO.s) >= 0) { CO.s.frames = CO.frames; touched(CO.s); }
-  CO = null; redraw();
+  if (CO && S.sprites.indexOf(CO.s) >= 0) tryOn(CO.s, CO.frames);
+  CO = null;
 }
 function applyColours() {
   if (!CO) return;
@@ -156,7 +156,6 @@ function applyColours() {
     commit(x.s);
     frames += x.changed; names.push(x.s.key);
   });
-  checkAlpha(); redraw(); scheduleSave();
   say(!frames ? 'Nothing changed.' : names.length > 1
     ? 'Changed ' + frames + ' frames in ' + names.length + ' sprites: ' + someOf(names) + '. Each one undoes on its own.'
     : 'Changed ' + frames + (frames === 1 ? ' frame' : ' frames') + ' of ' + names[0] + '.', 'good');

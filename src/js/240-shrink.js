@@ -283,8 +283,8 @@ function dsShrink(img, tw, th) {
       else votes[kk] = (votes[kk] || 0) + a;
     }
     if (cover < rx * ry * 0.5) continue;
-    var pick = null, pv = 0;
-    Object.keys(votes).forEach(function (k) { if (votes[k] > pv) { pv = votes[k]; pick = k; } });
+    var pick = null, most = 0;
+    Object.keys(votes).forEach(function (k) { if (votes[k] > most) { most = votes[k]; pick = k; } });
     if (!pick) pick = rim;
     var c = pick.split(',').map(Number), o = (y * tw + x) * 4;
     out.px[o] = c[0]; out.px[o + 1] = c[1]; out.px[o + 2] = c[2]; out.px[o + 3] = 255;

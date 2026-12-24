@@ -117,7 +117,7 @@ $('bAiGo').onclick = function () {
   closeAi();
   var made = S.sprites.length - at;
   selectSprite(S.sprites.length - 1);
-  scheduleSave();
+  changed();
   say('Opened ' + made + (made === 1 ? ' sprite' : ' sprites') + ', ' + size + ' × ' + size +
     (spr().frames.length > 1 ? ' with ' + spr().frames.length + ' frames' : '') +
     (spr().dest ? '. Save puts it in ' + spr().dest.label : ''), 'good');
@@ -197,8 +197,7 @@ function openGroups(groups, got) {
   if (got.skipped) msg += '. ' + got.skipped + ' file(s) were not PNGs';
   if (got.enlarged) msg += '. ' + got.enlarged + (got.enlarged === 1 ? ' looks' : ' look') + ' like small pixel art drawn big: Clean up AI art in the + menu shrinks ' + (got.enlarged === 1 ? 'it' : 'them');
   say(msg, got.bad.length || again.length ? 'bad' : 'good');
-  checkAlpha();
-  scheduleSave();
+  changed();
 }
 // more frames for a sprite that is open, from the From file button or a drop on its row
 function addFiles(s, files) {
@@ -221,7 +220,7 @@ function addPictures(s, got) {
     if (s === spr()) dropSelection();   // the box was drawn on the frame being left
     s.cur = s.frames.length - 1;
   }
-  commit(s); checkAlpha(); redraw();
+  commit(s);
   var msg = 'Added ' + n + (n === 1 ? ' frame' : ' frames') + ' to ' + s.key;
   if (wrong.length) msg += '. ' + wrong.length + (wrong.length === 1 ? ' was' : ' were') + ' a different size (' + someOf(wrong) + ') and skipped';
   if (got.bad.length) msg += '. Could not read ' + someOf(got.bad);
@@ -249,7 +248,7 @@ function snapAlpha() {
       else { f[i - 3] = 0; f[i - 2] = 0; f[i - 1] = 0; f[i] = 0; }
     }
   });
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Snapped ' + n + ' pixels to solid or clear', 'good');
 }
 
@@ -266,8 +265,7 @@ function selectSprite(i) {
   var s = spr();
   if (s) { $('key').value = s.key; $('key').title = s.key; $('family').value = s.family; s.softDismissed = false; }
   else $('key').value = '';   // no sprite, no name: the path bar should not name a ghost
-  if (s && sheetOf(s)) lastSheet = s;
-  else if (S.sprites.indexOf(lastSheet) < 0) lastSheet = null;   // a closed sheet is not held on to
+  noteSheet(s);
   setPlaying(false);
   checkAlpha();
   // show the stage first so Fit can measure it, and pick zoom BEFORE the first

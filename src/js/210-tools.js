@@ -64,6 +64,8 @@ function saveKeys() {
   try { window.localStorage.setItem(KEYS_KEY, JSON.stringify(KEYS)); } catch (e) { /* nowhere to keep it */ }
 }
 var keyWait = null;   // the action waiting for its new key
+function stopKeyWait() { if (keyWait) { keyWait = null; drawKeys(); } }
+function usualKeys() { KEYS = Object.assign({}, KEY_DEFAULTS); keyWait = null; saveKeys(); }
 function drawKeys() {
   var box = $('keyRows'), fk = focusMark(box);
   box.innerHTML = '';

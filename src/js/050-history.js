@@ -3,7 +3,7 @@
 // as they were when the files were opened or last written, at is when Myrling wrote them
 // (0 if it only opened them) and place is the folder. Comparing with that, rather than
 // raising a flag at every change, means an undo back to the saved picture is saved again.
-var STEP_HASH = new WeakMap();   // a step's copies never change, so each is hashed once
+var STEP_HASH = new WeakMap();   // a step's frames never change, so each is hashed once
 function fileSig(s) {
   var h = s.hist[s.hi], size = { w: s.w, h: s.h };
   // a step that is still loose (a paste floating, a nudge held down) only happens to the
@@ -11,8 +11,8 @@ function fileSig(s) {
   var live = s === spr() && (!isHeavy(s) || !!lift);
   return s.key + ' ' + s.w + 'x' + s.h + ' ' + s.frames.map(function (f, i) {
     var kept = h && h.frames[i];
-    if (!kept || kept.length !== f.length || (live && !samePixels(f, kept))) return frameHash(size, f.byteOffset & 3 ? f.slice() : f);
-    if (!STEP_HASH.has(kept)) STEP_HASH.set(kept, frameHash(size, kept));
+    if (!kept || kept.w !== s.w || kept.h !== s.h || (live && !samePacked(f, s.w, s.h, kept))) return frameHash(size, f.byteOffset & 3 ? f.slice() : f);
+    if (!STEP_HASH.has(kept)) STEP_HASH.set(kept, frameHash(size, f.byteOffset & 3 ? f.slice() : f));
     return STEP_HASH.get(kept);
   }).join(' ');
 }
@@ -54,24 +54,22 @@ function nextUnsaved() {
     if (saveState(S.sprites[i]) === 'no') { if (i !== S.si) selectSprite(i); return; }
   }
 }
-// 200 steps back, but never more than about 40 MB of them: a 128 px sprite with eight
-// frames would otherwise hold half a gigabyte of undo. Two copies is the floor so the
-// last stroke can still be undone; forcing eight would keep 512 MB for a 4k frame.
+// 200 steps back, and strokes cost so little (see pack) that even a big sheet gets them all.
+// What changes every pixel, a flip or a tint, still costs a whole copy, so a sprite's steps
+// are also held to 96 MB. Two copies is the floor so the last change can still be undone.
 // HIST_ALL is the same kind of limit over every sprite open at once. Each sprite keeping
-// its own 40 MB let ten big pictures hold 400 MB of undo between them, and nothing said
+// its own share let ten big pictures hold gigabytes of undo between them, and nothing said
 // stop. Past HIST_ALL the oldest step anywhere goes first, whichever sprite it is in, so
 // the sprites you have left alone lose their far past before the one you are drawing
 // on loses any of its. No sprite is ever taken below the step before the one on screen:
 // the last stroke can always be undone, even if that leaves the total over.
-var HIST_STEPS = 200, HIST_BYTES = 40 * 1024 * 1024, HIST_ALL = 200 * 1024 * 1024;
-// the bytes a sprite's undo holds. A step shares frames only with the step made just
-// before it (see snapshot), and steps only leave from the two ends, so every step after
-// the first holds its `own` and the first holds all of its frames.
+var HIST_STEPS = 200, HIST_BYTES = 96 * 1024 * 1024, HIST_ALL = 200 * 1024 * 1024;
+// The bytes a sprite's undo holds beyond the oldest step, which is there whatever happens. A
+// step shares squares only with the one made just before it, and steps only leave from the
+// two ends, so dropping the oldest frees what the next had to make for itself.
 function histHeld(s) {
-  var h = s.hist, n = 0, i;
-  if (!h.length) return 0;
-  for (i = 0; i < h[0].frames.length; i++) n += h[0].frames[i].length;
-  for (i = 1; i < h.length; i++) n += h[i].own;
+  var n = 0;
+  for (var i = 1; i < s.hist.length; i++) n += s.hist[i].own;
   return n;
 }
 function trimAllHistory() {
@@ -90,9 +88,11 @@ function trimAllHistory() {
     total -= held[at] - now; held[at] = now;
   }
 }
-// the sprite can be named, for a stroke that has to land on the sprite it began on.
-// Says whether a step was made (and so the page redrawn).
-function commit(s) {
+// The one way a changed picture is finished. It makes the step to undo to, and has the page
+// checked, backed up and redrawn, so whoever changes pixels calls this and nothing else.
+// The sprite can be named, for a stroke that has to land on the sprite it began on. byHand
+// is for pixels you placed yourself, stroke by stroke. Says whether a step was made.
+function commit(s, byHand) {
   s = s || spr(); if (!s) return false;
   // the new step shares every frame the head already holds as it is, so a frame the head
   // does not share is exactly a frame that changed: nothing shared differently, no grid
@@ -106,6 +106,8 @@ function commit(s) {
     // numbering, or noteWhere, which only writes into a step of the same numbering,
     // forgot every cell and board square chosen from here to the next change
     head.gen = s.gridGen || 0;
+    if (!byHand) checkAlpha();
+    redraw();
     return false;
   }
   // the step being left keeps the cell you were on, as an undo or a turn leaves it: an
@@ -117,10 +119,21 @@ function commit(s) {
   s.hi = s.hist.length - 1;
   trimAllHistory();
   s.bytes = [];
+  settle(s, byHand);
+  return true;
+}
+// Everything else about a sprite, or about which are open: a name, a folder, a grid read off
+// a file, the order of the list. Said here once, it is backed up, checked again and drawn.
+function changed(s) { settle(s, true); }
+// shown but not kept: what a dialog would do, before it is told to
+function tryOn(s, frames) { s.frames = frames; touched(s); redraw(); }
+function settle(s, byHand) {
   touched(s);
   scheduleSave();
+  // the bar about part see-through pixels waits for something other than your own strokes to
+  // put them there, but goes as soon as the last one has
+  if (!byHand || $('alphabar').className === 'show') checkAlpha();
   redraw();
-  return true;
 }
 // puts a step back, and says whether that step was a ruling of the grid (a new grid on
 // the same picture), which the status line names so an undo of it is never a surprise
@@ -128,7 +141,7 @@ function restore(snap) {
   var s = spr();
   var regrid = !sameGrid(sheetOf(s), snap.sheet) && snap.w === s.w && snap.h === s.h;
   s.w = snap.w; s.h = snap.h; s.cur = Math.min(snap.cur, snap.frames.length - 1);
-  s.frames = snap.frames.map(function (f, i) { return sameFile(f.slice(), { file: (snap.files || [])[i] }); });
+  s.frames = snap.frames.map(function (f, i) { return sameFile(unpack(f), { file: (snap.files || [])[i] }); });
   s.sheet = copyGrid(snap.sheet);
   // across a turn, a flip, a trim or a re-rule the cell numbers mean other tiles, so the
   // cell and the board come back as they were beside that step. Within one ruling they
@@ -139,10 +152,10 @@ function restore(snap) {
     // and kept it put every square on another tile
     s.board = snap.board ? { cols: snap.board.cols, rows: snap.board.rows, cells: copyCells(snap.board.cells) } : null;
     s.gridGen = snap.gen || 0;
-    clipCell = null;
+    unpen();
   }
   s.bytes = [];
-  touched(s);
+  changed(s);
   return regrid;
 }
 function undo() {
@@ -160,7 +173,7 @@ function undo() {
   dropSelection(true);
   noteWhere(s);
   if (!loose) s.hi--;
-  var regrid = restore(s.hist[s.hi]); scheduleSave(); redraw();
+  var regrid = restore(s.hist[s.hi]);
   say(regrid ? 'Undone. The grid is back to how it was ruled before.' : 'Undone');
 }
 function redo() {
@@ -169,7 +182,7 @@ function redo() {
   dropSelection(true);
   noteWhere(s);
   s.hi++;
-  var regrid = restore(s.hist[s.hi]); scheduleSave(); redraw();
+  var regrid = restore(s.hist[s.hi]);
   say(regrid ? 'Redone. The grid is ruled the new way again.' : 'Redone');
 }
 

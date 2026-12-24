@@ -465,7 +465,7 @@ function forgetAll() {
   dropNote();
   loads++; restoring = false;
   S.sprites = []; S.si = -1; S.store.at = 0; S.store.bytes = 0; S.store.why = ''; S.store.stuck = false;
-  lift = null;   // whatever was floating went with its sprite
+  dropSelection(true);   // whatever was floating went with its sprite
   setPlaying(false);
   selectSprite(-1);
   saveStore();   // nothing is open, so that is what is kept

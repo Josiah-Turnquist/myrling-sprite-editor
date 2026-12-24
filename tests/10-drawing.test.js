@@ -35,7 +35,6 @@ test('mirror stays inside a sheet cell', async (t) => {
 });
 test('drawing on one frame leaves the others and the history alone', async (t) => {
   const s = t.add('a', [BLANK8, BLANK8]); ink(t, 'r');
-  const first = s.hist[0].frames[0];
   await t.stroke([[4, 4]]);
-  t.is(t.rows(s.frames[1], 8), BLANK8); t.is(t.rows(first, 8), BLANK8);
+  t.is(t.rows(s.frames[1], 8), BLANK8); t.is(t.rows(unpack(s.hist[0].frames[0]), 8), BLANK8);
 });

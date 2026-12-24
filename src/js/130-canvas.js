@@ -1,4 +1,9 @@
 // ---------- drawing the big canvas ----------
+var blitF = null;     // last frame drawn into `off`; one slot, so a redraw can reuse it
+var canvasRaf = 0;    // coalesces paint-only redraws while a stroke is in flight
+var viewW = 0, viewH = 0, viewDpr = 0;
+var chkTile = null, panelTimer = null;
+var CURCHK = null;    // what the checks say about the sprite on screen, as of the last redraw
 function blit(f, w, h) {
   if (blitF === f && off.width === w && off.height === h) return off;
   blitF = f;
@@ -351,8 +356,10 @@ function requestCanvas() {
     if ((drag || sprayTimer) && !isHeavy(spr())) drawPreview();
   });
 }
+// a paint still waiting its turn is not wanted: everything is about to be painted
+function dropPaint() { if (canvasRaf) { cancelAnimationFrame(canvasRaf); canvasRaf = 0; } }
 function redraw() {
-  if (canvasRaf) { cancelAnimationFrame(canvasRaf); canvasRaf = 0; }
+  dropPaint();
   var s = spr();
   var heavy = isHeavy(s);
   if (!heavy || deepCheck) CURCHK = s ? checkSprite(s) : null;
@@ -412,9 +419,7 @@ function scheduleHeavyPanels() {
   panelTimer = setTimeout(function () {
     panelTimer = null;
     if (!isHeavy(spr())) return;
-    deepCheck = true;
-    redraw();
-    deepCheck = false;
+    inDepth(redraw);
   }, 0);
 }
 

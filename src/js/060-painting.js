@@ -104,8 +104,6 @@ function blendPx(f, w, x, y, c, o) {
   f[i + 2] = Math.round((c[2] * o + f[i + 2] * da * (1 - o)) / oa);
   f[i + 3] = Math.round(oa * 255);
 }
-var strokeSeen = null;   // marks pixels already blended in the stroke under way
-var sprayTimer = null;   // keeps a held spray puffing while the pointer stands still
 function line(x0, y0, x1, y1, erase) {
   var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
   var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx - dy;
@@ -206,7 +204,7 @@ function flipFrame() {
   // a one-frame sheet is mirrored whole, so its grid is too; with more frames the others
   // stay as they were, and the grid stays with them
   if (s.frames.length === 1) carryGrid(s, { flipX: true });
-  commit(); redraw();
+  commit();
   say('Frame ' + s.cur + ' mirrored');
 }
 

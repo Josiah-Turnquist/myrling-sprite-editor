@@ -32,27 +32,26 @@ function setSheet(s, cw, ch, gap, ox, oy, later) {
   var now = { cw: whole(cw, 1), ch: whole(ch, 1), gap: whole(gap, 0), ox: whole(ox, 0), oy: whole(oy, 0) };
   // the old cell means nothing under new rules, but Grow to fit keeps the rules and
   // only adds cells, so there the cell you were on is still the same tile
-  var changed = !sameGrid(was, now);
-  if (changed) {
+  var regrid = !sameGrid(was, now);
+  if (regrid) {
     dropSelection();   // a paste still floating lands as its own step, under the old rule
     noteWhere(s);
-    s.gridGen = ++GRID_GEN;
+    newRuling(s);
     s.sheetCur = null;
   }
   s.sheet = now;
-  touched(s);   // the checks read the grid
-  if (changed && !later) commit(s);
-  scheduleSave();
+  if (later) return;
+  if (regrid) commit(s); else changed(s);
 }
 function clearSheet(s) {
   s = s || spr(); if (!s) return;
   if (!sheetOf(s)) { say('There is no grid on this one', 'bad'); return; }
   dropSelection();
   noteWhere(s);
-  s.gridGen = ++GRID_GEN;
+  newRuling(s);
   s.sheet = null; s.sheetCur = null;
-  clipCell = null;
-  touched(s); commit(s); scheduleSave(); redraw();
+  unpen();
+  commit(s);
   say('Grid cleared. This is one plain picture again. Undo rules it again.', 'good');
 }
 // the cell last worked in. Kept on the sprite so the other panels can read it, and
@@ -84,9 +83,10 @@ function cellSpan(s, x0, y0, x1, y1) {
 
 // the sheet most recently selected, so Add to a sheet offers it before the others
 var lastSheet = null;
+// a closed sheet is not held on to
+function noteSheet(s) { if (s && sheetOf(s)) lastSheet = s; else if (S.sprites.indexOf(lastSheet) < 0) lastSheet = null; }
 
 // ---------- staying in the cell ----------
-var clipCell = null;   // the rect a stroke is penned into, set at pointerdown, null when off
 function clipCellOn() { return UI.clipCell !== false; }   // on until you turn it off
 function toggleClipCell() {
   UI.clipCell = !clipCellOn();
@@ -128,7 +128,7 @@ function copyCell(cx, cy) {
     var si = ((r.y + y) * s.w + r.x) * 4;
     buf.set(f.subarray(si, si + r.w * 4), y * r.w * 4);
   }
-  CLIP = { w: r.w, h: r.h, buf: buf };
+  setClip(r.w, r.h, buf);
   setCur(s, cx, cy); redraw();
   say('Copied cell ' + cx + ',' + cy + '. Cmd+V floats it, or right click a cell and paste into it.', 'good');
 }
@@ -146,7 +146,7 @@ function pasteCell(cx, cy) {
     f[di] = CLIP.buf[si]; f[di + 1] = CLIP.buf[si + 1]; f[di + 2] = CLIP.buf[si + 2]; f[di + 3] = CLIP.buf[si + 3];
   }
   setCur(s, cx, cy);
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Pasted into cell ' + cx + ',' + cy + (w !== CLIP.w || h !== CLIP.h ? ', trimmed to the cell' : ''), 'good');
 }
 function clearCell(cx, cy) {
@@ -159,7 +159,7 @@ function clearCell(cx, cy) {
     f.fill(0, si, si + r.w * 4);
   }
   setCur(s, cx, cy);
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Cell ' + cx + ',' + cy + ' cleared. Undo brings it back.', 'good');
 }
 // the quickest road to a variant: copy a finished tile into the cell beside it, then
@@ -176,7 +176,7 @@ function dupCellRight(cx, cy) {
     f.set(f.subarray(si, si + w * 4), ((b.y + y) * s.w + b.x) * 4);
   }
   setCur(s, cx + 1, cy);
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Cell ' + cx + ',' + cy + ' copied into ' + (cx + 1) + ',' + cy, 'good');
 }
 // [ and ] walk the sheet a cell at a time, wrapping onto the next row at the end

@@ -48,6 +48,7 @@ function cellEmpty(s, f, cx, cy) {
 // an undo crosses a turn, a flip, a trim or a re-rule and the old numbers mean another
 // tile. gridGen marks each such change, so an undo can tell whether it crossed one.
 var GRID_GEN = 0;
+function newRuling(s) { s.gridGen = ++GRID_GEN; }
 function copyGrid(g) { return g ? { cw: g.cw, ch: g.ch, gap: g.gap, ox: g.ox, oy: g.oy } : null; }
 function sameGrid(a, b) {
   if (!a || !b) return !a && !b;
@@ -67,12 +68,56 @@ function samePixels(a, b) {
   for (var j = 0; j < a.length; j++) if (a[j] !== b[j]) return false;
   return true;
 }
-// A step keeps its own copy of every frame, but a stroke only changes one: a frame that
-// is the same as in `prev` (the step on screen when this one is made) shares prev's copy
-// rather than taking another. Eight 1000 by 2000 frames were 64 MB a step and are 8 MB
-// now. Sharing is safe because nothing ever writes into a step's copies: restore() and
-// this take copies out of them, and the frames on the canvas are always copies of their
-// own. `own` is what this step added, which is what the undo budget counts.
+// ---------- frames as undo keeps them ----------
+// A step holds each frame cut into squares of 64, and a square that is the same as in the
+// step before is that step's own square, not another copy. One pixel on a 2048 sheet used to
+// cost 16 MB a step, which left room for a single undo; it costs 16 KB. A square with nothing
+// in it is null. Sharing is safe because nothing ever writes into a step: pack() and unpack()
+// both copy. A frame with no square changed is the step before's packed frame itself, so
+// "is it the same object" is all commit has to ask.
+const TILE = 64;
+function eachTile(w, h, fn) {
+  let k = 0;
+  for (let y = 0; y < h; y += TILE) for (let x = 0; x < w; x += TILE) fn(k++, x, y, Math.min(TILE, w - x), Math.min(TILE, h - y));
+}
+function words(f) { return f.byteOffset & 3 ? new Uint32Array(f.slice().buffer) : new Uint32Array(f.buffer, f.byteOffset, f.length >> 2); }
+function sameSquare(px, w, x, y, tw, th, tile) {
+  for (let r = 0, k = 0; r < th; r++) {
+    for (let at = (y + r) * w + x, end = at + tw; at < end; at++, k++) if (px[at] !== (tile ? tile[k] : 0)) return false;
+  }
+  return true;
+}
+// { w, h, tiles, own }, own being the bytes that were not already in `was`
+function pack(f, w, h, was) {
+  const px = words(f), like = was && was.w === w && was.h === h ? was : null, tiles = [];
+  let own = 0, changed = !like;
+  eachTile(w, h, (k, x, y, tw, th) => {
+    if (like && sameSquare(px, w, x, y, tw, th, like.tiles[k])) { tiles.push(like.tiles[k]); return; }
+    changed = true;
+    if (sameSquare(px, w, x, y, tw, th, null)) { tiles.push(null); return; }
+    const tile = new Uint32Array(tw * th);
+    for (let r = 0; r < th; r++) tile.set(px.subarray((y + r) * w + x, (y + r) * w + x + tw), r * tw);
+    own += tile.byteLength;
+    tiles.push(tile);
+  });
+  return changed ? { w, h, tiles, own } : like;
+}
+function unpack(p) {
+  const px = new Uint32Array(p.w * p.h);
+  eachTile(p.w, p.h, (k, x, y, tw, th) => {
+    const tile = p.tiles[k];
+    if (tile) for (let r = 0; r < th; r++) px.set(tile.subarray(r * tw, (r + 1) * tw), (y + r) * p.w + x);
+  });
+  return new Uint8ClampedArray(px.buffer);
+}
+function samePacked(f, w, h, p) {
+  if (!p || p.w !== w || p.h !== h || f.length !== w * h * 4) return false;
+  const px = words(f);
+  let same = true;
+  eachTile(w, h, (k, x, y, tw, th) => { if (same) same = sameSquare(px, w, x, y, tw, th, p.tiles[k]); });
+  return same;
+}
+// `own` is what a step added to the one before it, which is what the undo budget counts.
 var HIST_CLOCK = 0;
 // The file a frame came from, for a sprite made out of differently named files (a folder
 // holding up-0, side-0 and side-walk-0 to 3 opened as one animation). It rides on the
@@ -83,10 +128,9 @@ function sameFile(to, from) { if (from && from.file) to.file = from.file; return
 function snapshot(s, prev) {
   var own = 0;
   var frames = s.frames.map(function (f, i) {
-    var was = prev && prev.frames[i];
-    if (was && samePixels(f, was)) return was;
-    own += f.length;
-    return f.slice();
+    var was = prev && prev.frames[i], p = pack(f, s.w, s.h, was);
+    if (p !== was) own += p.own;
+    return p;
   });
   return {
     w: s.w, h: s.h, cur: s.cur, frames: frames, own: own, t: ++HIST_CLOCK,
@@ -111,6 +155,6 @@ function sameAsHead(s) {
   var a = s.hist[s.hi];
   if (!a || a.w !== s.w || a.h !== s.h || a.frames.length !== s.frames.length) return false;
   if (!sameGrid(a.sheet, sheetOf(s))) return false;
-  for (var i = 0; i < s.frames.length; i++) if (!samePixels(s.frames[i], a.frames[i])) return false;
+  for (var i = 0; i < s.frames.length; i++) if (!samePacked(s.frames[i], s.w, s.h, a.frames[i])) return false;
   return true;
 }

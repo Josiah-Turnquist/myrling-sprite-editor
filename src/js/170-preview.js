@@ -181,7 +181,6 @@ function roughJoin(a, b, w, h, lap, down) {
 }
 // a hair laid along a bad join: one screen pixel whatever the display, red where the
 // edges do not line up and amber where a lap covers paint that differs
-var PV_DPR = 1;
 function seamMark(x, y, len, down, kind) {
   // drawn from the join rather than centred on it, so the mark lands on one whole screen
   // pixel instead of being smeared half over two and half lost

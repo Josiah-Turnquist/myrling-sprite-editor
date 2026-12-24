@@ -1,6 +1,7 @@
 // ---------- copy and paste ----------
 // one clipboard for the whole page, so a box can travel between sprites
 var CLIP = null;
+function setClip(w, h, buf) { CLIP = { w: w, h: h, buf: buf }; }
 function copySel(cut) {
   var s = spr(), f = frm(), b = S.sel;
   if (!s || !b) { say('Nothing selected. Drag a box with the Select tool first.', 'bad'); return; }
@@ -13,7 +14,7 @@ function copySel(cut) {
     var si = ((b.y + y) * s.w + (b.x + x)) * 4, di = (y * b.w + x) * 4;
     buf[di] = f[si]; buf[di + 1] = f[si + 1]; buf[di + 2] = f[si + 2]; buf[di + 3] = f[si + 3];
   }
-  CLIP = { w: b.w, h: b.h, buf: buf };
+  setClip(b.w, b.h, buf);
   if (cut) clearSelection();
   say((cut ? 'Cut ' : 'Copied ') + b.w + ' by ' + b.h + '. Cmd+V puts it down, here or in another sprite.', 'good');
 }
@@ -36,7 +37,7 @@ function pasteClip() {
   setTool('select');
   var px = Math.floor((s.w - w) / 2), py = Math.floor((s.h - h) / 2);
   S.sel = { x: px, y: py, w: w, h: h };
-  lift = { buf: buf, w: w, h: h, base: frm().slice(), s: s };
+  float(s, buf, w, h);
   stampLift(px, py);
   redraw();
   say('Pasted ' + w + ' by ' + h + (w !== CLIP.w || h !== CLIP.h ? ', trimmed to fit this sprite' : '') +

@@ -56,7 +56,7 @@ function carryAxis(o, c, gap, f, d, flip) {
 function carryGrid(s, t) {
   var g = sheetOf(s); if (!g) return;
   noteWhere(s);               // the step being left keeps the cell you were on
-  s.gridGen = ++GRID_GEN;     // and from here the cell numbers mean other tiles
+  newRuling(s);     // and from here the cell numbers mean other tiles
   var ax, ay;
   if (t.turn) {
     // the new x runs up the old y from the bottom, the new y along the old x
@@ -82,7 +82,7 @@ function applyFrames(s, nw, nh, fn, carry) {
   s.w = nw; s.h = nh;
   s.cur = Math.min(s.cur, s.frames.length - 1);
   s.bytes = [];
-  commit(); checkAlpha();
+  commit();
   fitZoom(); redraw();
 }
 // grow or shrink by a given amount on each side; a negative number takes pixels away

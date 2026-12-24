@@ -44,9 +44,13 @@ function stampLift(nx, ny) {
 function dropSelection(quiet) {
   // committed into the sprite they float over, which is not always the one on screen by
   // now: a close or a reorder can move the list under a paste
-  if (lift) { var on = lift.s; lift = null; if (!quiet) commit(on); }
+  if (quiet) lift = null; else setDown();
   S.sel = null;
 }
+// pixels on the move become part of the picture where they are; the box stays
+function setDown() { if (lift) { var on = lift.s; lift = null; commit(on, true); } }
+// pixels from somewhere else, on the move over the frame on screen
+function float(s, buf, w, h) { lift = { buf: buf, w: w, h: h, base: frm().slice(), s: s }; }
 function clearSelection() {
   var s = spr(), f = frm(), b = S.sel; if (!s || !b) return;
   if (lift) {
@@ -68,7 +72,7 @@ function clearSelection() {
       }
     }
   }
-  commit(); redraw();
+  commit(null, true);
 }
 // Arrows move the pixels inside the box, or the whole picture when there is no box.
 // Moving the whole picture must NOT leave a box behind: a box changes where paint lands.
@@ -98,6 +102,6 @@ function nudge(dx, dy) {
 }
 function settleNudge() {
   var s = nudged; nudged = null;
-  if (s && S.sprites.indexOf(s) >= 0) commit(s);
+  if (s && S.sprites.indexOf(s) >= 0) commit(s, true);
 }
 

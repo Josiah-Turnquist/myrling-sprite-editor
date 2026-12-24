@@ -88,7 +88,7 @@ function plOpen(rec) {
     S.sprites.push(sp);
     selectSprite(S.sprites.length - 1);
     closeGen();
-    checkAlpha(); scheduleSave();
+    changed();
     say('Opened as a sprite. The checks say what the packer would think of it.', 'good');
   };
   im.onerror = function () { say('Could not read that image back', 'bad'); };
