@@ -8,3 +8,9 @@ test('timers and frames run at full speed here', async (t) => {
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const ms = performance.now() - a; t.ok(ms < 700, 'twenty short waits took ' + Math.round(ms) + ' ms, so timing tests prove nothing');
 });
+test('markup that gets into the page cannot run or phone home', async (t) => {
+  const d = document.createElement('div'); document.body.appendChild(d);
+  d.innerHTML = '<img src="data:," onerror="window.__hit = 1"><img src="https://example.com/x.png" id="far">';
+  const s = document.createElement('script'); s.textContent = 'window.__hit = 2'; d.appendChild(s); await t.sleep(300);
+  t.is(window.__hit, undefined); let sent = true; try { await fetch('https://example.com/'); } catch (e) { sent = false; } t.is(sent, false);
+});

@@ -18,7 +18,9 @@ The version number belongs to publish.py, so a build keeps the one index.html ha
     python3 tools/build.py --check    fail if index.html is not what src/ makes
 """
 
+import base64
 import glob
+import hashlib
 import os
 import re
 import sys
@@ -84,6 +86,25 @@ def check(scripts):
     return wrong
 
 
+def policy(page):
+    """What the browser lets the page do. The only scripts that run are the ones in the page,
+    known by their hashes, so words that found their way into it as markup could not do
+    anything; and the only place it can send anything is PixelLab."""
+    scripts = re.findall(r"<script>(.*?)</script>", page, re.S)
+    if len(scripts) != page.count("<script"):
+        sys.exit("build: every script in src/page.html should be a plain <script>.")
+    hashes = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode() for s in scripts]
+    return "; ".join([
+        "default-src 'none'",
+        "script-src " + " ".join(hashes),
+        "style-src 'unsafe-inline'",
+        "img-src data: blob:",
+        "connect-src https://api.pixellab.ai",
+        "base-uri 'none'",
+        "form-action 'none'",
+    ])
+
+
 def build(version=None):
     """The whole page as text."""
     scripts = sorted(glob.glob(os.path.join(SRC, "js", "*.js")))
@@ -101,7 +122,7 @@ def build(version=None):
             sys.exit("build: src/page.html should have %s exactly once." % gap.strip())
         before, after = page.split(gap)
         page = before + text + after
-    return page
+    return page.replace("{{policy}}", policy(page), 1)
 
 
 def main():

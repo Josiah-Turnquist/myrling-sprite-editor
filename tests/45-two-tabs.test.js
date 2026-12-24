@@ -19,6 +19,11 @@ test('closing a sprite takes out that one and no other', async (t) => {
   go(one, two); t.add('c', [B]); await saveStore();
   go(two, one); S.sprites.splice(1, 1); selectSprite(0); await saveStore(); t.is(await order(), ['a', 'c']);
 });
+test('closing a sprite here leaves the one another tab has drawn on since', async (t) => {
+  t.add('a', [A]); t.add('b', [B]); await saveStore(); const { one, two } = await secondTab();
+  go(one, two); selectSprite(1); await stroke(t, 1);
+  go(two, one); S.sprites.splice(1, 1); selectSprite(0); await saveStore(); t.is(await order(), ['a', 'b']);
+});
 test('a sprite drawn on in both tabs is kept both ways', async (t) => {
   t.add('a', [A]); t.add('b', [B]); await saveStore(); const { one, two } = await secondTab();
   go(one, two); selectSprite(0); await stroke(t, 2);
