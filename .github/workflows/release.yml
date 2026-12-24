@@ -153,6 +153,10 @@ jobs:
           echo "Signing as: $IDENTITY"
           echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
 
+      # the code that writes files, takes updates and holds the key: nothing ships if it fails
+      - name: Test the app's own code
+        run: make test-mac
+
       - name: Build Myrling.app
         run: make app
 

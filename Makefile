@@ -3,7 +3,8 @@
 #   xcode-select --install
 # Then:
 #   make build              puts index.html together out of src/
-#   make test               builds it and runs tests/ against it
+#   make test               builds it and runs tests/: the page's, then the Mac code's
+#                           (test-page and test-mac run one of the two)
 #   make rules              copies the art limits from the game's packer (needs the game)
 #   make app                builds dist/Myrling.app
 #   make run                builds and opens it
@@ -35,8 +36,20 @@ $(TESTER): tools/test.swift
 	@mkdir -p dist/build
 	swiftc -o $@ $<
 
-test: build $(TESTER)
+test: test-page test-mac
+
+test-page: build $(TESTER)
 	@$(TESTER) index.html tests
+
+# everything in mac/ but the window and the few lines that start it
+MACTESTER := dist/build/myrling-mac-test
+MACCODE := $(filter-out mac/main.swift mac/Window.swift,$(wildcard mac/*.swift))
+$(MACTESTER): $(MACCODE) tests/mac/main.swift
+	@mkdir -p dist/build
+	swiftc -o $@ $^
+
+test-mac: build $(MACTESTER)
+	@$(MACTESTER)
 
 # What the checks refuse has to be what the packer refuses, so its limits are copied and
 # then every sprite the game has is put through both. Without the game on this machine it
@@ -48,8 +61,8 @@ rules: $(TESTER)
 
 app: build
 	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources" dist/build
-	swiftc -O -target arm64-apple-macos$(MIN) -o dist/build/Myrling-arm64 mac/main.swift
-	swiftc -O -target x86_64-apple-macos$(MIN) -o dist/build/Myrling-x86_64 mac/main.swift
+	swiftc -O -target arm64-apple-macos$(MIN) -o dist/build/Myrling-arm64 mac/*.swift
+	swiftc -O -target x86_64-apple-macos$(MIN) -o dist/build/Myrling-x86_64 mac/*.swift
 	lipo -create -output "$(APP)/Contents/MacOS/Myrling" dist/build/Myrling-arm64 dist/build/Myrling-x86_64
 	cp mac/Info.plist "$(APP)/Contents/Info.plist"
 	cp index.html mac/bridge.js mac/AppIcon.icns "$(APP)/Contents/Resources/"
@@ -90,4 +103,4 @@ release:
 clean:
 	rm -rf dist
 
-.PHONY: build test rules app run icon site release clean
+.PHONY: build test test-page test-mac rules app run icon site release clean

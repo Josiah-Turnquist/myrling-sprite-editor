@@ -52,6 +52,9 @@ import build
 # against. Signing with anything else would produce a manifest no installed copy
 # would accept, so we compare and refuse rather than publish a dud.
 PUBLIC_KEY = "TSNuDQVNl3TLwrxYe4mkB+nThjF9lBbhX32niIRnXgs="
+# The spare, for the day the first is lost. Apps from 1.3 on take a page signed by either;
+# older ones take only the first.
+SPARE_KEY = "UVBg4oTtigplmmyTmiB/GnvIZpDf/66va8YF32zVaOM="
 
 SITE = "https://josiah-turnquist.github.io/myrling-sprite-editor"
 RELEASES = "https://github.com/Josiah-Turnquist/myrling-sprite-editor/releases/latest"
@@ -170,7 +173,9 @@ def sign(version, sha):
     if len(lines) != 2:
         die("the signer did not return a signature and a public key.")
     signature, public = lines
-    if public != PUBLIC_KEY:
+    if public == SPARE_KEY:
+        print("signed with the spare key: only Myrling 1.3 and later will take this page")
+    elif public != PUBLIC_KEY:
         die(
             "that key's public half is " + public + ",\n"
             "         but the app checks updates against " + PUBLIC_KEY + ".\n"

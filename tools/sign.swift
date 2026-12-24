@@ -7,6 +7,12 @@
 // compares that second line to the public key baked into the Mac app, so a wrong
 // key is caught here rather than by every user's failed update.
 //
+//   swift tools/sign.swift --new ~/.myrling/spare-key.b64
+//
+// makes a new key in a file only you can read, never over one that is there, and prints
+// only its public half. That goes in Updater.ours in mac/Update.swift and PUBLIC_KEYS in
+// tools/publish.py.
+//
 // The private key is base64 of 32 raw bytes, at ~/.myrling/update-key.b64 (or
 // wherever MYRLING_UPDATE_KEY points). It lives outside the repository and must
 // never be committed or copied into CI. macOS ships LibreSSL, which cannot do
@@ -18,6 +24,19 @@ import CryptoKit
 func die(_ message: String) -> Never {
   FileHandle.standardError.write(Data("sign.swift: \(message)\n".utf8))
   exit(1)
+}
+
+let args = CommandLine.arguments
+if let at = args.firstIndex(of: "--new") {
+  guard at + 1 < args.count else { die("say where the new key goes: --new ~/.myrling/spare-key.b64") }
+  let fresh = Curve25519.Signing.PrivateKey()
+  // O_EXCL: a key already there is never written over
+  let file = open(args[at + 1], O_WRONLY | O_CREAT | O_EXCL, 0o600)
+  guard file >= 0 else { die("could not make \(args[at + 1]): \(String(cString: strerror(errno)))") }
+  let out = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+  out.write(Data((fresh.rawRepresentation.base64EncodedString() + "\n").utf8))
+  print(fresh.publicKey.rawRepresentation.base64EncodedString())
+  exit(0)
 }
 
 let env = ProcessInfo.processInfo.environment
