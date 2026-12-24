@@ -1,9 +1,9 @@
 {
   "page": {
-    "version": "2026.12.23.1",
+    "version": "2026.12.24.1",
     "url": "https://josiah-turnquist.github.io/myrling-sprite-editor/editor.html",
-    "sha256": "b39a8f20d943431a9cbb09250ff44604644afce6bfa31c294a4eb2002243edb0",
-    "signature": "UnmAYuG9coOHdxOKxNBYDCVcih/njHR0limltzgtyzYij7p/XvlIWvhdY9jjzHh2/5mKfvcW8OwkQc7ycqRRBQ=="
+    "sha256": "edcbded924c9200d59b2dc69ba47df762e161d1356030b85172412a34a1d99d1",
+    "signature": "Z4RbP07e1hjXfb40N4kmn5OE2Ium6wBp757/YgX/AIOS2UP2YzGPUAYb/4GmEo28DJ099hMYUfJfOFUHPRitBQ=="
   },
   "app": {
     "version": "1.2",

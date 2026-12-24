@@ -3,8 +3,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DnNzPKJdppYasHqmpso218VeYGbmn3rKt6eLBvTYA58=' 'sha256-/J3zuZTCmDLSxLrnvhpQfc4CKdBHoNL7rjrCoJMlN68='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://api.pixellab.ai; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="myrling-version" content="2026.12.23.1">
+<meta name="myrling-version" content="2026.12.24.1">
 <title>Myrling</title>
 <script>
 // If the page froze last time, open with #forget on the URL (or add it now) and
@@ -12,7 +13,7 @@
 if (location.hash === '#forget') {
   try {
     localStorage.removeItem('eldermyr-sprite-editor-v1');
-    localStorage.removeItem('myrling-last-v1');
+    Object.keys(localStorage).forEach(function (k) { if (k.indexOf('myrling-last-v1') === 0) localStorage.removeItem(k); });
     indexedDB.deleteDatabase('myrling');
   } catch (e) { /* nothing to do */ }
 }
@@ -264,6 +265,13 @@ if (location.hash === '#forget') {
     padding:8px 10px; border-bottom:1px solid var(--line); color:var(--hot); font-weight:600;
   }
   .modal .pad{padding:10px}
+  #clList{margin-top:8px}
+  .clrow{display:flex; gap:10px; margin-bottom:8px}
+  .clrow figure{flex:1; margin:0; text-align:center; font-size:11px; color:var(--dim)}
+  .clrow canvas,.clrow figure > div{width:128px; height:128px; margin:0 auto; border-radius:4px; image-rendering:pixelated; display:flex; align-items:center;
+    background:repeating-conic-gradient(#2a2e36 0 25%, #1d2026 0 50%) 0 0/12px 12px}
+  .clrow canvas{display:block}
+  .clrow figcaption{margin-top:4px}
   #aiModal .box{width:min(520px,94vw)}
   #aiModal .master{padding:4px 0}
   .airow{padding:8px 0; border-top:1px solid var(--line)}
@@ -917,6 +925,16 @@ if (location.hash === '#forget') {
     </div>
   </div>
 </div>
+<div id="clashModal" class="modal">
+  <div class="box" role="dialog" aria-labelledby="clHead">
+    <div class="mhd"><span id="clHead"></span><button id="bClashClose">Cancel</button></div>
+    <div class="pad">
+      <div class="hint" id="clSays"></div>
+      <div id="clList"></div>
+      <div class="row" style="margin-top:10px; flex-wrap:nowrap"><button id="bClTheirs" style="flex:1">Use the file&rsquo;s</button><button id="bClMine" class="danger" style="flex:1">Save mine over it</button></div>
+    </div>
+  </div>
+</div>
 <div id="importModal" class="modal">
   <div class="box" role="dialog" aria-label="How should these images open?">
     <div class="mhd"><span id="imHead">Open</span><button id="bImportClose">Cancel</button></div>
@@ -1277,10 +1295,6 @@ var S = {
 var cv = $('cv'), ctx = cv.getContext('2d');
 var pv = $('preview'), pctx = pv.getContext('2d');
 var off = document.createElement('canvas'), octx = off.getContext('2d', { willReadFrequently: true });
-var blitF = null;     // last frame drawn into `off`; one slot, so a redraw can reuse it
-var canvasRaf = 0;    // coalesces paint-only redraws while a stroke is in flight
-var viewW = 0, viewH = 0, viewDpr = 0;
-var chkTile = null;
 
 // Zoom is 1–48, the same for a 16 px creature and a 1000 px picture. The canvas
 // itself is only ever as big as the visible hole in the window: the wrap scrolls
@@ -1294,7 +1308,6 @@ var MAX_SIDE = 4096, MAX_ZOOM = 48, PAL_MAX = 64, MAX_BACK = 4096;
 // them on every redraw is what froze the app on open, not zoom.
 var HEAVY_PX = 128 * 128;
 function isHeavy(s) { return !!(s && s.w * s.h > HEAVY_PX); }
-var panelTimer = null, deepCheck = false;
 
 function spr() { return S.si >= 0 ? S.sprites[S.si] : null; }
 function frm() { var s = spr(); return s ? s.frames[s.cur] : null; }
@@ -1471,6 +1484,7 @@ function cellEmpty(s, f, cx, cy) {
 // an undo crosses a turn, a flip, a trim or a re-rule and the old numbers mean another
 // tile. gridGen marks each such change, so an undo can tell whether it crossed one.
 var GRID_GEN = 0;
+function newRuling(s) { s.gridGen = ++GRID_GEN; }
 function copyGrid(g) { return g ? { cw: g.cw, ch: g.ch, gap: g.gap, ox: g.ox, oy: g.oy } : null; }
 function sameGrid(a, b) {
   if (!a || !b) return !a && !b;
@@ -1490,12 +1504,56 @@ function samePixels(a, b) {
   for (var j = 0; j < a.length; j++) if (a[j] !== b[j]) return false;
   return true;
 }
-// A step keeps its own copy of every frame, but a stroke only changes one: a frame that
-// is the same as in `prev` (the step on screen when this one is made) shares prev's copy
-// rather than taking another. Eight 1000 by 2000 frames were 64 MB a step and are 8 MB
-// now. Sharing is safe because nothing ever writes into a step's copies: restore() and
-// this take copies out of them, and the frames on the canvas are always copies of their
-// own. `own` is what this step added, which is what the undo budget counts.
+// ---------- frames as undo keeps them ----------
+// A step holds each frame cut into squares of 64, and a square that is the same as in the
+// step before is that step's own square, not another copy. One pixel on a 2048 sheet used to
+// cost 16 MB a step, which left room for a single undo; it costs 16 KB. A square with nothing
+// in it is null. Sharing is safe because nothing ever writes into a step: pack() and unpack()
+// both copy. A frame with no square changed is the step before's packed frame itself, so
+// "is it the same object" is all commit has to ask.
+const TILE = 64;
+function eachTile(w, h, fn) {
+  let k = 0;
+  for (let y = 0; y < h; y += TILE) for (let x = 0; x < w; x += TILE) fn(k++, x, y, Math.min(TILE, w - x), Math.min(TILE, h - y));
+}
+function words(f) { return f.byteOffset & 3 ? new Uint32Array(f.slice().buffer) : new Uint32Array(f.buffer, f.byteOffset, f.length >> 2); }
+function sameSquare(px, w, x, y, tw, th, tile) {
+  for (let r = 0, k = 0; r < th; r++) {
+    for (let at = (y + r) * w + x, end = at + tw; at < end; at++, k++) if (px[at] !== (tile ? tile[k] : 0)) return false;
+  }
+  return true;
+}
+// { w, h, tiles, own }, own being the bytes that were not already in `was`
+function pack(f, w, h, was) {
+  const px = words(f), like = was && was.w === w && was.h === h ? was : null, tiles = [];
+  let own = 0, changed = !like;
+  eachTile(w, h, (k, x, y, tw, th) => {
+    if (like && sameSquare(px, w, x, y, tw, th, like.tiles[k])) { tiles.push(like.tiles[k]); return; }
+    changed = true;
+    if (sameSquare(px, w, x, y, tw, th, null)) { tiles.push(null); return; }
+    const tile = new Uint32Array(tw * th);
+    for (let r = 0; r < th; r++) tile.set(px.subarray((y + r) * w + x, (y + r) * w + x + tw), r * tw);
+    own += tile.byteLength;
+    tiles.push(tile);
+  });
+  return changed ? { w, h, tiles, own } : like;
+}
+function unpack(p) {
+  const px = new Uint32Array(p.w * p.h);
+  eachTile(p.w, p.h, (k, x, y, tw, th) => {
+    const tile = p.tiles[k];
+    if (tile) for (let r = 0; r < th; r++) px.set(tile.subarray(r * tw, (r + 1) * tw), (y + r) * p.w + x);
+  });
+  return new Uint8ClampedArray(px.buffer);
+}
+function samePacked(f, w, h, p) {
+  if (!p || p.w !== w || p.h !== h || f.length !== w * h * 4) return false;
+  const px = words(f);
+  let same = true;
+  eachTile(w, h, (k, x, y, tw, th) => { if (same) same = sameSquare(px, w, x, y, tw, th, p.tiles[k]); });
+  return same;
+}
+// `own` is what a step added to the one before it, which is what the undo budget counts.
 var HIST_CLOCK = 0;
 // The file a frame came from, for a sprite made out of differently named files (a folder
 // holding up-0, side-0 and side-walk-0 to 3 opened as one animation). It rides on the
@@ -1506,10 +1564,9 @@ function sameFile(to, from) { if (from && from.file) to.file = from.file; return
 function snapshot(s, prev) {
   var own = 0;
   var frames = s.frames.map(function (f, i) {
-    var was = prev && prev.frames[i];
-    if (was && samePixels(f, was)) return was;
-    own += f.length;
-    return f.slice();
+    var was = prev && prev.frames[i], p = pack(f, s.w, s.h, was);
+    if (p !== was) own += p.own;
+    return p;
   });
   return {
     w: s.w, h: s.h, cur: s.cur, frames: frames, own: own, t: ++HIST_CLOCK,
@@ -1534,7 +1591,7 @@ function sameAsHead(s) {
   var a = s.hist[s.hi];
   if (!a || a.w !== s.w || a.h !== s.h || a.frames.length !== s.frames.length) return false;
   if (!sameGrid(a.sheet, sheetOf(s))) return false;
-  for (var i = 0; i < s.frames.length; i++) if (!samePixels(s.frames[i], a.frames[i])) return false;
+  for (var i = 0; i < s.frames.length; i++) if (!samePacked(s.frames[i], s.w, s.h, a.frames[i])) return false;
   return true;
 }
 // ---------- is it saved ----------
@@ -1542,7 +1599,7 @@ function sameAsHead(s) {
 // as they were when the files were opened or last written, at is when Myrling wrote them
 // (0 if it only opened them) and place is the folder. Comparing with that, rather than
 // raising a flag at every change, means an undo back to the saved picture is saved again.
-var STEP_HASH = new WeakMap();   // a step's copies never change, so each is hashed once
+var STEP_HASH = new WeakMap();   // a step's frames never change, so each is hashed once
 function fileSig(s) {
   var h = s.hist[s.hi], size = { w: s.w, h: s.h };
   // a step that is still loose (a paste floating, a nudge held down) only happens to the
@@ -1550,8 +1607,8 @@ function fileSig(s) {
   var live = s === spr() && (!isHeavy(s) || !!lift);
   return s.key + ' ' + s.w + 'x' + s.h + ' ' + s.frames.map(function (f, i) {
     var kept = h && h.frames[i];
-    if (!kept || kept.length !== f.length || (live && !samePixels(f, kept))) return frameHash(size, f.byteOffset & 3 ? f.slice() : f);
-    if (!STEP_HASH.has(kept)) STEP_HASH.set(kept, frameHash(size, kept));
+    if (!kept || kept.w !== s.w || kept.h !== s.h || (live && !samePacked(f, s.w, s.h, kept))) return frameHash(size, f.byteOffset & 3 ? f.slice() : f);
+    if (!STEP_HASH.has(kept)) STEP_HASH.set(kept, frameHash(size, f.byteOffset & 3 ? f.slice() : f));
     return STEP_HASH.get(kept);
   }).join(' ');
 }
@@ -1579,7 +1636,7 @@ function drawSaved() {
   var st = saveState(s);
   if (st === 'no' && s.outside) {
     pill.textContent = 'File changed'; pill.className = 'pill bad';
-    pill.title = 'Something other than Myrling changed the file since. Saving here writes over that.';
+    pill.title = 'Something other than Myrling changed the file. Press Save to compare.';
     return;
   }
   pill.textContent = SAVE_WORDS[st];
@@ -1593,24 +1650,22 @@ function nextUnsaved() {
     if (saveState(S.sprites[i]) === 'no') { if (i !== S.si) selectSprite(i); return; }
   }
 }
-// 200 steps back, but never more than about 40 MB of them: a 128 px sprite with eight
-// frames would otherwise hold half a gigabyte of undo. Two copies is the floor so the
-// last stroke can still be undone; forcing eight would keep 512 MB for a 4k frame.
+// 200 steps back, and strokes cost so little (see pack) that even a big sheet gets them all.
+// What changes every pixel, a flip or a tint, still costs a whole copy, so a sprite's steps
+// are also held to 96 MB. Two copies is the floor so the last change can still be undone.
 // HIST_ALL is the same kind of limit over every sprite open at once. Each sprite keeping
-// its own 40 MB let ten big pictures hold 400 MB of undo between them, and nothing said
+// its own share let ten big pictures hold gigabytes of undo between them, and nothing said
 // stop. Past HIST_ALL the oldest step anywhere goes first, whichever sprite it is in, so
 // the sprites you have left alone lose their far past before the one you are drawing
 // on loses any of its. No sprite is ever taken below the step before the one on screen:
 // the last stroke can always be undone, even if that leaves the total over.
-var HIST_STEPS = 200, HIST_BYTES = 40 * 1024 * 1024, HIST_ALL = 200 * 1024 * 1024;
-// the bytes a sprite's undo holds. A step shares frames only with the step made just
-// before it (see snapshot), and steps only leave from the two ends, so every step after
-// the first holds its `own` and the first holds all of its frames.
+var HIST_STEPS = 200, HIST_BYTES = 96 * 1024 * 1024, HIST_ALL = 200 * 1024 * 1024;
+// The bytes a sprite's undo holds beyond the oldest step, which is there whatever happens. A
+// step shares squares only with the one made just before it, and steps only leave from the
+// two ends, so dropping the oldest frees what the next had to make for itself.
 function histHeld(s) {
-  var h = s.hist, n = 0, i;
-  if (!h.length) return 0;
-  for (i = 0; i < h[0].frames.length; i++) n += h[0].frames[i].length;
-  for (i = 1; i < h.length; i++) n += h[i].own;
+  var n = 0;
+  for (var i = 1; i < s.hist.length; i++) n += s.hist[i].own;
   return n;
 }
 function trimAllHistory() {
@@ -1629,9 +1684,11 @@ function trimAllHistory() {
     total -= held[at] - now; held[at] = now;
   }
 }
-// the sprite can be named, for a stroke that has to land on the sprite it began on.
-// Says whether a step was made (and so the page redrawn).
-function commit(s) {
+// The one way a changed picture is finished. It makes the step to undo to, and has the page
+// checked, backed up and redrawn, so whoever changes pixels calls this and nothing else.
+// The sprite can be named, for a stroke that has to land on the sprite it began on. byHand
+// is for pixels you placed yourself, stroke by stroke. Says whether a step was made.
+function commit(s, byHand) {
   s = s || spr(); if (!s) return false;
   // the new step shares every frame the head already holds as it is, so a frame the head
   // does not share is exactly a frame that changed: nothing shared differently, no grid
@@ -1645,6 +1702,8 @@ function commit(s) {
     // numbering, or noteWhere, which only writes into a step of the same numbering,
     // forgot every cell and board square chosen from here to the next change
     head.gen = s.gridGen || 0;
+    if (!byHand) checkAlpha();
+    redraw();
     return false;
   }
   // the step being left keeps the cell you were on, as an undo or a turn leaves it: an
@@ -1656,10 +1715,21 @@ function commit(s) {
   s.hi = s.hist.length - 1;
   trimAllHistory();
   s.bytes = [];
+  settle(s, byHand);
+  return true;
+}
+// Everything else about a sprite, or about which are open: a name, a folder, a grid read off
+// a file, the order of the list. Said here once, it is backed up, checked again and drawn.
+function changed(s) { settle(s, true); }
+// shown but not kept: what a dialog would do, before it is told to
+function tryOn(s, frames) { s.frames = frames; touched(s); redraw(); }
+function settle(s, byHand) {
   touched(s);
   scheduleSave();
+  // the bar about part see-through pixels waits for something other than your own strokes to
+  // put them there, but goes as soon as the last one has
+  if (!byHand || $('alphabar').className === 'show') checkAlpha();
   redraw();
-  return true;
 }
 // puts a step back, and says whether that step was a ruling of the grid (a new grid on
 // the same picture), which the status line names so an undo of it is never a surprise
@@ -1667,7 +1737,7 @@ function restore(snap) {
   var s = spr();
   var regrid = !sameGrid(sheetOf(s), snap.sheet) && snap.w === s.w && snap.h === s.h;
   s.w = snap.w; s.h = snap.h; s.cur = Math.min(snap.cur, snap.frames.length - 1);
-  s.frames = snap.frames.map(function (f, i) { return sameFile(f.slice(), { file: (snap.files || [])[i] }); });
+  s.frames = snap.frames.map(function (f, i) { return sameFile(unpack(f), { file: (snap.files || [])[i] }); });
   s.sheet = copyGrid(snap.sheet);
   // across a turn, a flip, a trim or a re-rule the cell numbers mean other tiles, so the
   // cell and the board come back as they were beside that step. Within one ruling they
@@ -1678,10 +1748,10 @@ function restore(snap) {
     // and kept it put every square on another tile
     s.board = snap.board ? { cols: snap.board.cols, rows: snap.board.rows, cells: copyCells(snap.board.cells) } : null;
     s.gridGen = snap.gen || 0;
-    clipCell = null;
+    unpen();
   }
   s.bytes = [];
-  touched(s);
+  changed(s);
   return regrid;
 }
 function undo() {
@@ -1699,7 +1769,7 @@ function undo() {
   dropSelection(true);
   noteWhere(s);
   if (!loose) s.hi--;
-  var regrid = restore(s.hist[s.hi]); scheduleSave(); redraw();
+  var regrid = restore(s.hist[s.hi]);
   say(regrid ? 'Undone. The grid is back to how it was ruled before.' : 'Undone');
 }
 function redo() {
@@ -1708,7 +1778,7 @@ function redo() {
   dropSelection(true);
   noteWhere(s);
   s.hi++;
-  var regrid = restore(s.hist[s.hi]); scheduleSave(); redraw();
+  var regrid = restore(s.hist[s.hi]);
   say(regrid ? 'Redone. The grid is ruled the new way again.' : 'Redone');
 }
 
@@ -1818,8 +1888,6 @@ function blendPx(f, w, x, y, c, o) {
   f[i + 2] = Math.round((c[2] * o + f[i + 2] * da * (1 - o)) / oa);
   f[i + 3] = Math.round(oa * 255);
 }
-var strokeSeen = null;   // marks pixels already blended in the stroke under way
-var sprayTimer = null;   // keeps a held spray puffing while the pointer stands still
 function line(x0, y0, x1, y1, erase) {
   var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
   var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx - dy;
@@ -1920,7 +1988,7 @@ function flipFrame() {
   // a one-frame sheet is mirrored whole, so its grid is too; with more frames the others
   // stay as they were, and the grid stays with them
   if (s.frames.length === 1) carryGrid(s, { flipX: true });
-  commit(); redraw();
+  commit();
   say('Frame ' + s.cur + ' mirrored');
 }
 
@@ -1970,9 +2038,13 @@ function stampLift(nx, ny) {
 function dropSelection(quiet) {
   // committed into the sprite they float over, which is not always the one on screen by
   // now: a close or a reorder can move the list under a paste
-  if (lift) { var on = lift.s; lift = null; if (!quiet) commit(on); }
+  if (quiet) lift = null; else setDown();
   S.sel = null;
 }
+// pixels on the move become part of the picture where they are; the box stays
+function setDown() { if (lift) { var on = lift.s; lift = null; commit(on, true); } }
+// pixels from somewhere else, on the move over the frame on screen
+function float(s, buf, w, h) { lift = { buf: buf, w: w, h: h, base: frm().slice(), s: s }; }
 function clearSelection() {
   var s = spr(), f = frm(), b = S.sel; if (!s || !b) return;
   if (lift) {
@@ -1994,7 +2066,7 @@ function clearSelection() {
       }
     }
   }
-  commit(); redraw();
+  commit(null, true);
 }
 // Arrows move the pixels inside the box, or the whole picture when there is no box.
 // Moving the whole picture must NOT leave a box behind: a box changes where paint lands.
@@ -2024,7 +2096,7 @@ function nudge(dx, dy) {
 }
 function settleNudge() {
   var s = nudged; nudged = null;
-  if (s && S.sprites.indexOf(s) >= 0) commit(s);
+  if (s && S.sprites.indexOf(s) >= 0) commit(s, true);
 }
 
 // ---------- the whole picture: canvas size, scale, crop, trim, flip, rotate ----------
@@ -2085,7 +2157,7 @@ function carryAxis(o, c, gap, f, d, flip) {
 function carryGrid(s, t) {
   var g = sheetOf(s); if (!g) return;
   noteWhere(s);               // the step being left keeps the cell you were on
-  s.gridGen = ++GRID_GEN;     // and from here the cell numbers mean other tiles
+  newRuling(s);     // and from here the cell numbers mean other tiles
   var ax, ay;
   if (t.turn) {
     // the new x runs up the old y from the bottom, the new y along the old x
@@ -2111,7 +2183,7 @@ function applyFrames(s, nw, nh, fn, carry) {
   s.w = nw; s.h = nh;
   s.cur = Math.min(s.cur, s.frames.length - 1);
   s.bytes = [];
-  commit(); checkAlpha();
+  commit();
   fitZoom(); redraw();
 }
 // grow or shrink by a given amount on each side; a negative number takes pixels away
@@ -2404,7 +2476,7 @@ function drawColModal() {
   // the sprite on screen shows it; the others in the folder only when Apply is pressed
   var rule = colourRule(), res = coRun(coTargets(), rule);
   var mine = res.filter(function (x) { return x.s === s; })[0];
-  s.frames = mine.frames; touched(s); redraw();
+  tryOn(s, mine.frames);
   var frames = 0, sprites = 0;
   res.forEach(function (x) { frames += x.changed; if (x.changed) sprites++; });
   $('coSays').textContent = !rule ? (m === 'swap' ? 'Pick a colour and what it becomes.' : 'Nothing to change yet.')
@@ -2416,7 +2488,7 @@ function drawColModal() {
 function openColModal() {
   var s = spr(); if (!s) { say('Nothing open', 'bad'); return; }
   // pixels on the move are set down first, so they change with the rest; the box stays
-  if (lift) { var on = lift.s; lift = null; commit(on); }
+  setDown();
   CO = { s: s, frames: s.frames.slice(), from: null };
   var cols = colourList(s, 'all').slice(0, 96), box = $('coFrom');
   box.innerHTML = '';
@@ -2444,8 +2516,8 @@ function openColModal() {
 function closeColModal() {
   if (!dialogOpen('colModal')) return;
   hideDialog('colModal');
-  if (CO && S.sprites.indexOf(CO.s) >= 0) { CO.s.frames = CO.frames; touched(CO.s); }
-  CO = null; redraw();
+  if (CO && S.sprites.indexOf(CO.s) >= 0) tryOn(CO.s, CO.frames);
+  CO = null;
 }
 function applyColours() {
   if (!CO) return;
@@ -2459,7 +2531,6 @@ function applyColours() {
     commit(x.s);
     frames += x.changed; names.push(x.s.key);
   });
-  checkAlpha(); redraw(); scheduleSave();
   say(!frames ? 'Nothing changed.' : names.length > 1
     ? 'Changed ' + frames + ' frames in ' + names.length + ' sprites: ' + someOf(names) + '. Each one undoes on its own.'
     : 'Changed ' + frames + (frames === 1 ? ' frame' : ' frames') + ' of ' + names[0] + '.', 'good');
@@ -2468,6 +2539,7 @@ function applyColours() {
 // ---------- copy and paste ----------
 // one clipboard for the whole page, so a box can travel between sprites
 var CLIP = null;
+function setClip(w, h, buf) { CLIP = { w: w, h: h, buf: buf }; }
 function copySel(cut) {
   var s = spr(), f = frm(), b = S.sel;
   if (!s || !b) { say('Nothing selected. Drag a box with the Select tool first.', 'bad'); return; }
@@ -2480,7 +2552,7 @@ function copySel(cut) {
     var si = ((b.y + y) * s.w + (b.x + x)) * 4, di = (y * b.w + x) * 4;
     buf[di] = f[si]; buf[di + 1] = f[si + 1]; buf[di + 2] = f[si + 2]; buf[di + 3] = f[si + 3];
   }
-  CLIP = { w: b.w, h: b.h, buf: buf };
+  setClip(b.w, b.h, buf);
   if (cut) clearSelection();
   say((cut ? 'Cut ' : 'Copied ') + b.w + ' by ' + b.h + '. Cmd+V puts it down, here or in another sprite.', 'good');
 }
@@ -2503,7 +2575,7 @@ function pasteClip() {
   setTool('select');
   var px = Math.floor((s.w - w) / 2), py = Math.floor((s.h - h) / 2);
   S.sel = { x: px, y: py, w: w, h: h };
-  lift = { buf: buf, w: w, h: h, base: frm().slice(), s: s };
+  float(s, buf, w, h);
   stampLift(px, py);
   redraw();
   say('Pasted ' + w + ' by ' + h + (w !== CLIP.w || h !== CLIP.h ? ', trimmed to fit this sprite' : '') +
@@ -2544,27 +2616,26 @@ function setSheet(s, cw, ch, gap, ox, oy, later) {
   var now = { cw: whole(cw, 1), ch: whole(ch, 1), gap: whole(gap, 0), ox: whole(ox, 0), oy: whole(oy, 0) };
   // the old cell means nothing under new rules, but Grow to fit keeps the rules and
   // only adds cells, so there the cell you were on is still the same tile
-  var changed = !sameGrid(was, now);
-  if (changed) {
+  var regrid = !sameGrid(was, now);
+  if (regrid) {
     dropSelection();   // a paste still floating lands as its own step, under the old rule
     noteWhere(s);
-    s.gridGen = ++GRID_GEN;
+    newRuling(s);
     s.sheetCur = null;
   }
   s.sheet = now;
-  touched(s);   // the checks read the grid
-  if (changed && !later) commit(s);
-  scheduleSave();
+  if (later) return;
+  if (regrid) commit(s); else changed(s);
 }
 function clearSheet(s) {
   s = s || spr(); if (!s) return;
   if (!sheetOf(s)) { say('There is no grid on this one', 'bad'); return; }
   dropSelection();
   noteWhere(s);
-  s.gridGen = ++GRID_GEN;
+  newRuling(s);
   s.sheet = null; s.sheetCur = null;
-  clipCell = null;
-  touched(s); commit(s); scheduleSave(); redraw();
+  unpen();
+  commit(s);
   say('Grid cleared. This is one plain picture again. Undo rules it again.', 'good');
 }
 // the cell last worked in. Kept on the sprite so the other panels can read it, and
@@ -2596,9 +2667,10 @@ function cellSpan(s, x0, y0, x1, y1) {
 
 // the sheet most recently selected, so Add to a sheet offers it before the others
 var lastSheet = null;
+// a closed sheet is not held on to
+function noteSheet(s) { if (s && sheetOf(s)) lastSheet = s; else if (S.sprites.indexOf(lastSheet) < 0) lastSheet = null; }
 
 // ---------- staying in the cell ----------
-var clipCell = null;   // the rect a stroke is penned into, set at pointerdown, null when off
 function clipCellOn() { return UI.clipCell !== false; }   // on until you turn it off
 function toggleClipCell() {
   UI.clipCell = !clipCellOn();
@@ -2640,7 +2712,7 @@ function copyCell(cx, cy) {
     var si = ((r.y + y) * s.w + r.x) * 4;
     buf.set(f.subarray(si, si + r.w * 4), y * r.w * 4);
   }
-  CLIP = { w: r.w, h: r.h, buf: buf };
+  setClip(r.w, r.h, buf);
   setCur(s, cx, cy); redraw();
   say('Copied cell ' + cx + ',' + cy + '. Cmd+V floats it, or right click a cell and paste into it.', 'good');
 }
@@ -2658,7 +2730,7 @@ function pasteCell(cx, cy) {
     f[di] = CLIP.buf[si]; f[di + 1] = CLIP.buf[si + 1]; f[di + 2] = CLIP.buf[si + 2]; f[di + 3] = CLIP.buf[si + 3];
   }
   setCur(s, cx, cy);
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Pasted into cell ' + cx + ',' + cy + (w !== CLIP.w || h !== CLIP.h ? ', trimmed to the cell' : ''), 'good');
 }
 function clearCell(cx, cy) {
@@ -2671,7 +2743,7 @@ function clearCell(cx, cy) {
     f.fill(0, si, si + r.w * 4);
   }
   setCur(s, cx, cy);
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Cell ' + cx + ',' + cy + ' cleared. Undo brings it back.', 'good');
 }
 // the quickest road to a variant: copy a finished tile into the cell beside it, then
@@ -2688,7 +2760,7 @@ function dupCellRight(cx, cy) {
     f.set(f.subarray(si, si + w * 4), ((b.y + y) * s.w + b.x) * 4);
   }
   setCur(s, cx + 1, cy);
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Cell ' + cx + ',' + cy + ' copied into ' + (cx + 1) + ',' + cy, 'good');
 }
 // [ and ] walk the sheet a cell at a time, wrapping onto the next row at the end
@@ -2772,7 +2844,7 @@ function growSheet() {
   var ow = s.w, oh = s.h;
   closeSheetModal();
   setSheet(s, v.cw, v.ch, v.gap, v.ox, v.oy, true);   // the resize below commits both at once
-  if (nw === ow && nh === oh) { commit(s); redraw(); say('Already ' + cols + ' × ' + rows + ' cells', 'good'); return; }
+  if (nw === ow && nh === oh) { commit(s); say('Already ' + cols + ' × ' + rows + ' cells', 'good'); return; }
   resizeCanvas(nw, nh, 0, 0);
   say('Ruled ' + cols + ' × ' + rows + ' cells of ' + v.cw + ' by ' + v.ch + ' on a ' + nw + ' by ' + nh + ' canvas' +
     (nw < ow || nh < oh ? '. Some of the picture was cut away; undo takes it back.' : ''), 'good');
@@ -2849,7 +2921,7 @@ function splitSheet(s, how) {
   var where = at < 0 ? S.sprites.length : at + 1;
   Array.prototype.splice.apply(S.sprites, [where, 0].concat(made));
   selectSprite(where);
-  scheduleSave();
+  changed();
   say('Split ' + s.key + ' into ' + made.length + (made.length === 1 ? ' sprite' : ' sprites') +
     ', ' + frames + (frames === 1 ? ' frame' : ' frames') + ' in all. Rename them before you save; the game reads the name.', 'good');
 }
@@ -2892,7 +2964,7 @@ function newSheet(cw, cols, rows, key) {
   defaultDest(s);
   S.sprites.push(s);
   selectSprite(S.sprites.length - 1);
-  scheduleSave();
+  changed();
   say('New tilesheet ' + s.key + ', ' + cols + ' \u00d7 ' + rows + ' cells of ' + cw + ' px: ' + w + ' by ' + h +
     (s.dest ? '. Save puts it in ' + s.dest.label : ''), 'good');
   return s;
@@ -2991,18 +3063,16 @@ function addToSheet(sprites, target) {
     });
   });
   t.bytes = [];
-  touched(t);
   if (!target) {
-    t.hist = [snapshot(t)]; t.hi = 0;   // a fresh sheet has nothing behind it to undo to
+    freshHistory(t);   // a fresh sheet has nothing behind it to undo to
     defaultDest(t);
     S.sprites.push(t);
     selectSprite(S.sprites.length - 1);
-    scheduleSave();
+    changed(t);
   } else {
     commit();
-    if (grew) fitZoom();
+    if (grew) { fitZoom(); redraw(); }
   }
-  checkAlpha(); redraw();
   // counted from 0, the way the cells, the preview and the split names count them
   var rowTxt = sprites.length === 1 ? 'row ' + row0
     : 'rows ' + row0 + '\u2013' + (row0 + sprites.length - 1);
@@ -3141,6 +3211,11 @@ function selColour() {
 }
 
 // ---------- drawing the big canvas ----------
+var blitF = null;     // last frame drawn into `off`; one slot, so a redraw can reuse it
+var canvasRaf = 0;    // coalesces paint-only redraws while a stroke is in flight
+var viewW = 0, viewH = 0, viewDpr = 0;
+var chkTile = null, panelTimer = null;
+var CURCHK = null;    // what the checks say about the sprite on screen, as of the last redraw
 function blit(f, w, h) {
   if (blitF === f && off.width === w && off.height === h) return off;
   blitF = f;
@@ -3493,8 +3568,10 @@ function requestCanvas() {
     if ((drag || sprayTimer) && !isHeavy(spr())) drawPreview();
   });
 }
+// a paint still waiting its turn is not wanted: everything is about to be painted
+function dropPaint() { if (canvasRaf) { cancelAnimationFrame(canvasRaf); canvasRaf = 0; } }
 function redraw() {
-  if (canvasRaf) { cancelAnimationFrame(canvasRaf); canvasRaf = 0; }
+  dropPaint();
   var s = spr();
   var heavy = isHeavy(s);
   if (!heavy || deepCheck) CURCHK = s ? checkSprite(s) : null;
@@ -3554,9 +3631,7 @@ function scheduleHeavyPanels() {
   panelTimer = setTimeout(function () {
     panelTimer = null;
     if (!isHeavy(spr())) return;
-    deepCheck = true;
-    redraw();
-    deepCheck = false;
+    inDepth(redraw);
   }, 0);
 }
 
@@ -3574,7 +3649,7 @@ function moveSprite(from, to) {
   S.sprites.splice(to, 0, s);
   // the sprite you were working on stays the one you are working on
   S.si = S.si === from ? to : (S.si > from && S.si <= to ? S.si - 1 : (S.si >= to && S.si < from ? S.si + 1 : S.si));
-  scheduleSave(); redraw();
+  changed();
   say('Moved ' + s.key + ' to spot ' + (to + 1) + ' in the list', 'good');
 }
 function drawStrip() {
@@ -3680,7 +3755,7 @@ function closeSprite(i) {
   freshenTiles();   // the ground keeps what it looked like last
   S.sprites.splice(i, 1);
   selectSprite(Math.min(S.si >= i ? S.si - (S.si === i ? 0 : 1) : S.si, S.sprites.length - 1));
-  scheduleSave();
+  changed();
   say('Closed ' + gone + '. It is not kept any more.', 'good');
 }
 function drawFrames() {
@@ -3772,7 +3847,7 @@ function drawFrames() {
     b.onclick = fn; b.title = title;
     acts.appendChild(b);
   };
-  mk('add', 'Add', function () { dropSelection(); s.frames.push(blank(s.w, s.h)); s.cur = s.frames.length - 1; commit(); redraw(); }, 'Add a blank frame after the last');
+  mk('add', 'Add', function () { dropSelection(); s.frames.push(blank(s.w, s.h)); s.cur = s.frames.length - 1; commit(); }, 'Add a blank frame after the last');
   mk('copy', 'Copy', copyFrame, 'Copy this frame, to paste here or into another sprite. Cmd+C with a frame clicked does this too.');
   mk('paste', 'Paste', pasteFrame, 'Put the copied frame after this one. Cmd+V with a frame clicked does this too.');
   var pasteBtn = acts.querySelector('.fbtn.paste');
@@ -3821,7 +3896,7 @@ function duplicateFrame(i) {
   dropSelection();
   s.frames.splice(i + 1, 0, s.frames[i].slice());
   s.cur = i + 1;
-  commit(); redraw();
+  commit();
   say('Frame ' + i + ' duplicated as frame ' + (i + 1), 'good');
 }
 function duplicateSprite(i) {
@@ -3839,9 +3914,17 @@ function duplicateSprite(i) {
   freshHistory(c);
   S.sprites.splice(i + 1, 0, c);
   selectSprite(i + 1);
-  scheduleSave();
+  changed();
   say('Duplicated ' + src.key + ' as ' + key + '. Rename it before saving.', 'good');
 }
+// a row let go of outside its list: nothing moves. Says whether there was one
+function dropRow() {
+  if (frameDrag === null && spriteDrag === null) return false;
+  frameDrag = spriteDrag = null;
+  drawFrames(); drawStrip();
+  return true;
+}
+function leaveFrames() { if (frameFocus) { frameFocus = false; $('frames').className = ''; } }
 var frameDrag = null;   // the frame being dragged along the row, by index
 var FRAME_CLIP = null;  // one copied frame, for pasting here or into another sprite; `after`
                         // is the box CLIP of the moment, so Cmd+V can tell which came last
@@ -3862,14 +3945,14 @@ function pasteFrame() {
   // a cut frame put back into its own sprite is the same frame moved, so its file comes too
   var put = FRAME_CLIP.px.slice();
   if (FRAME_CLIP.of === s && !s.frames.some(function (f) { return f.file === FRAME_CLIP.file; })) sameFile(put, FRAME_CLIP);
-  dropSelection(); s.frames.splice(s.cur + 1, 0, put); s.cur++; commit(); checkAlpha(); redraw();
+  dropSelection(); s.frames.splice(s.cur + 1, 0, put); s.cur++; commit();
   say('Pasted after frame ' + (s.cur - 1) + (FRAME_CLIP.from !== s.key ? ', from ' + FRAME_CLIP.from : ''), 'good');
 }
 function deleteFrame() {
   var s = spr(); if (!s) return;
   if (s.frames.length < 2) { say('A sprite needs at least one frame', 'bad'); return; }
   var was = s.cur;
-  dropSelection(); s.frames.splice(s.cur, 1); s.cur = Math.min(s.cur, s.frames.length - 1); commit(); checkAlpha(); redraw();
+  dropSelection(); s.frames.splice(s.cur, 1); s.cur = Math.min(s.cur, s.frames.length - 1); commit();
   say('Deleted frame ' + was + '. Undo brings it back.', 'good');
 }
 function cutFrame() {
@@ -3877,7 +3960,7 @@ function cutFrame() {
   if (s.frames.length < 2) { say('A sprite needs at least one frame. Copied it instead.', 'bad'); copyFrame(); return; }
   FRAME_CLIP = { w: s.w, h: s.h, px: s.frames[s.cur].slice(), from: s.key, n: s.cur, after: CLIP, file: s.frames[s.cur].file, of: s };
   var was = s.cur;
-  dropSelection(); s.frames.splice(s.cur, 1); s.cur = Math.min(s.cur, s.frames.length - 1); commit(); checkAlpha(); redraw();
+  dropSelection(); s.frames.splice(s.cur, 1); s.cur = Math.min(s.cur, s.frames.length - 1); commit();
   say('Cut frame ' + was + '. Paste puts it back after the current frame, here or in another sprite.', 'good');
 }
 function moveFrame(from, to) {
@@ -3888,7 +3971,7 @@ function moveFrame(from, to) {
   if (to > from) to--;
   s.frames.splice(to, 0, f);
   s.cur = to;
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Frame moved to spot ' + to + '. The numbers follow the new order.', 'good');
 }
 
@@ -3987,9 +4070,10 @@ function frameStats(s, i) {
   var f = s.frames[i], step = s.hist && s.hist[s.hi], held = step && step.frames[i];
   var c = s._fst || (s._fst = []);
   if (c.length > s.frames.length) c.length = s.frames.length;
-  if (c[i] && c[i].held === held && samePixels(f, held)) return c[i].st;
+  var same = !!held && samePacked(f, s.w, s.h, held);
+  if (same && c[i] && c[i].held === held) return c[i].st;
   var st = countFrame(f);
-  c[i] = held && samePixels(f, held) ? { held: held, st: st } : null;
+  c[i] = same ? { held: held, st: st } : null;
   return st;
 }
 
@@ -4164,11 +4248,13 @@ function strayCells(s, f) {
 // skips the colour count on a large picture to stay quick while you draw, but a refusal
 // the packer would make cannot be skipped on the way out, or a 40-colour picture over
 // 128 px square would be saved without a word
-function fullCheck(s) {
+var deepCheck = false;
+function inDepth(fn) {
   var was = deepCheck;
   deepCheck = true;
-  try { return checkSprite(s); } finally { deepCheck = was; }
+  try { return fn(); } finally { deepCheck = was; }
 }
+function fullCheck(s) { return inDepth(function () { return checkSprite(s); }); }
 function checkSprite(s) {
   var bad = [], warn = [], ok = [], note = [];
   // every frame's counts, each proved against its step once (see frameStats) and read by
@@ -4371,7 +4457,6 @@ function checkSprite(s) {
 // The open sprite is measured live on every redraw, because that is what makes the panel
 // useful while you draw. The others in the list only need their red dot, so they are
 // measured once and kept until they change.
-var CURCHK = null;
 function checkCached(s) {
   if (s._chk && s._chkRev === s._rev) return s._chk;
   s._chk = checkSprite(s); s._chkRev = s._rev;
@@ -4421,6 +4506,7 @@ function drawLook(s, r) {
   else badge.style.display = 'none';
 }
 var rulesEditing = false;
+$('bEditRules').onclick = function () { rulesEditing = !rulesEditing; drawRulesEdit(); };
 function drawRulesEdit() {
   $('rulesEdit').style.display = rulesEditing ? '' : 'none';
   $('checks').style.display = rulesEditing ? 'none' : '';
@@ -4699,7 +4785,6 @@ function roughJoin(a, b, w, h, lap, down) {
 }
 // a hair laid along a bad join: one screen pixel whatever the display, red where the
 // edges do not line up and amber where a lap covers paint that differs
-var PV_DPR = 1;
 function seamMark(x, y, len, down, kind) {
   // drawn from the join rather than centred on it, so the mark lands on one whole screen
   // pixel instead of being smeared half over two and half lost
@@ -4807,6 +4892,7 @@ function blitCopy(f, w, h) {
 // A field of one tile says whether that tile repeats. It says nothing about whether grass
 // meets the grass-to-sand edge, or whether the corners turn. The board is a small map you
 // paint with cells, drawn at the game's pitch so the laps overlap as they will in play.
+var PV_DPR = 1;   // screen pixels to one of the preview's
 var BOARD_SIZES = [[6, 4], [10, 6], [16, 9]];
 function boardOf(s) {
   if (!sheetOf(s)) return null;
@@ -4816,10 +4902,12 @@ function boardOf(s) {
   b.cells.length = b.cols * b.rows;
   return b;
 }
+// the board is kept with the sprite but is no part of its picture, so only the preview follows
+function boardChanged() { scheduleSave(); drawPreview(); }
 function clearBoard() {
   var s = spr(), b = boardOf(s); if (!b) return;
   b.cells = new Array(b.cols * b.rows);
-  scheduleSave(); drawPreview();
+  boardChanged();
 }
 // scattered with the same hash the game uses, so a filled board looks like a piece of map
 function fillBoard() {
@@ -4831,7 +4919,7 @@ function fillBoard() {
   for (var i = 0; i < b.cols * b.rows; i++) {
     b.cells[i] = pool[variantAt(i % b.cols, Math.floor(i / b.cols), pool.length)];
   }
-  scheduleSave(); drawPreview();
+  boardChanged();
 }
 function paintBoard(i, what) {
   var s = spr(), b = boardOf(s); if (!b) return;
@@ -4840,7 +4928,7 @@ function paintBoard(i, what) {
   var was = b.cells[i] || null;
   if ((!was && !what) || (was && what && was.cx === what.cx && was.cy === what.cy)) return;
   b.cells[i] = what ? { cx: what.cx, cy: what.cy } : null;
-  scheduleSave(); drawPreview();
+  boardChanged();
 }
 function cycleBoardSize() {
   var s = spr(), b = boardOf(s); if (!b) return;
@@ -4854,7 +4942,7 @@ function cycleBoardSize() {
   for (var y = 0; y < b.rows; y++) for (var x = 0; x < b.cols; x++) {
     if (x < wc) b.cells[y * b.cols + x] = was[y * wc + x] || null;
   }
-  scheduleSave(); drawPreview();
+  boardChanged();
 }
 // where the board landed last time it was drawn, so a click can be turned back into a square
 var BOARD_GEO = null;
@@ -5107,6 +5195,7 @@ function drawPreview() {
 }
 // the reference list, in edit mode
 var refsEditing = false;
+$('bEditRefs').onclick = function () { refsEditing = !refsEditing; drawRefs(); };
 function refSize(r) { return r.x >= 0.25 && r.x <= 8 ? +r.x : 1; }
 function drawRefs() {
   $('refsEdit').style.display = refsEditing ? '' : 'none';
@@ -5218,6 +5307,7 @@ function freshenTiles() {
 // the PNG picker, for whichever of these asked: hands over every picture that could be read
 var artFor = null;
 function pickArt(then) { artFor = then; $('refFile').click(); }
+function artWanted() { var then = artFor; artFor = null; return then; }
 // the open sprite first, then the newest; a menu longer than this is a list to hunt through
 function menuSprites() { var s = spr(); return (s ? [s] : []).concat(S.sprites.filter(function (x) { return x !== s; }).reverse()).slice(0, 8); }
 function groundMenu(e, g) {
@@ -5234,6 +5324,7 @@ function refMenu(e, r) {
 }
 // ---------- painting the ground ----------
 var groundEditing = false, groundBrush = null, groundDrag = 0, groundSig = '', mapUndo = [];
+function setBrush(t) { groundBrush = t; }
 function saveMap() {
   // a tile nothing uses any more is not worth its room
   var used = [], to = {};
@@ -5290,7 +5381,7 @@ function drawGroundTiles() {
       var im = new Image(), now = liveTile(t);
       im.src = now ? now.toDataURL('image/png') : t.u; im.className = sameTile(t, groundBrush) ? 'on' : ''; im.title = name + ' ' + i; im.draggable = false;
       asButton(im, name + ' ' + i);
-      im.onclick = function () { groundBrush = t; drawGroundTiles(); };
+      im.onclick = function () { setBrush(t); drawGroundTiles(); };
       r.appendChild(im);
     });
     box.appendChild(l); box.appendChild(r);
@@ -5376,9 +5467,13 @@ function setPlaying(on) {
 // It goes into the browser's database, a record a sprite, so a stroke writes the one
 // sprite it changed and one that cannot be kept does not cost you the others. It used to
 // be a single text in localStorage, which holds about 5 MB in all.
+//
+// Two tabs share it. Each one writes the sprites it changed and takes out the ones it closed,
+// and leaves the rest as they are. A sprite drawn on in both is kept twice, once as each tab
+// has it, because only you can say which is the one you want.
 // =====================================================================================
 var STORE_KEY = 'eldermyr-sprite-editor-v1';   // that text. Read once, to bring its sprites across
-var LAST_KEY = 'myrling-last-v1';              // the last few strokes; see lastWrite
+var LAST_KEY = 'myrling-last-v1';              // the last few strokes, one note a tab; see lastWrite
 var DB_NAME = 'myrling';
 var WRITER = Math.random().toString(36).slice(2);   // this page, as opposed to another tab
 
@@ -5405,7 +5500,7 @@ function openDB() {
     const r = indexedDB.open(DB_NAME, 1);
     r.onupgradeneeded = () => {
       r.result.createObjectStore('sprites', { keyPath: 'id' });
-      r.result.createObjectStore('about');   // one entry, 'now': the order, and who wrote it when
+      r.result.createObjectStore('about');   // one entry, 'now': the order, and what picture each one is
     };
     r.onsuccess = () => {
       // the browser may close it under us; the next save opens it again
@@ -5432,7 +5527,7 @@ function keptWords(s) {
     tid: s.tid || '', opened: !!s.opened,
     // false rather than null: a copy kept before this was tracked has null or nothing
     disk: saveState(s) === 'no' ? false : { at: s.disk.at, place: s.disk.place },
-    links: linksOf(s), destWrote: s.destWrote || null, places: s.places || null,
+    links: linksOf(s), seen: s.seen || null, destWrote: s.destWrote || null, places: s.places || null,
     files: s.fileKey ? s.frames.map(f => f.file || '') : null, fileKey: s.fileKey || '', keep: !!s.keepNames,
     sheetCur: s.sheetCur ? { cx: s.sheetCur.cx, cy: s.sheetCur.cy } : null,
     board: s.board && s.board.cols ? { cols: s.board.cols, rows: s.board.rows, cells: (s.board.cells || []).map(c => c ? { cx: c.cx, cy: c.cy } : null) } : null
@@ -5458,7 +5553,10 @@ function keptURI(s, i, k) {
 function keptNow(s) {
   const words = keptWords(s), keys = s.frames.map(f => frameHash(s, f));
   return {
-    s,
+    s, id: words.id,
+    // which picture it is, whatever frame or cell you happen to be on
+    pix: [s.key, s.family, s.w + 'x' + s.h].concat(keys).join(' '),
+    split() { words.id = this.id = (s._id = '', keptId(s)); },   // from here on a sprite of its own
     sig: keys.every(Boolean) ? JSON.stringify([words, keys]) : null,
     record() {
       const frames = keys.map((k, i) => keptURI(s, i, k));
@@ -5497,20 +5595,21 @@ function saveStore() {
   });
   return saving;
 }
+const KNOWN = new Map();   // id -> the picture the database had when this tab last read or wrote it
+let wiping = false;        // Forget all: other tabs' sprites go too
 async function keepAll() {
   freshenTiles();
   const at = Date.now(), all = S.sprites.map(keptNow), todo = all.filter(n => !isKept(n));
-  const about = { v: 1, at, by: WRITER, order: S.sprites.map(keptId), si: Math.max(0, S.si) };
-  const failed = [];
+  const failed = [], twice = [];
   let why = null;
-  try { await put(about, todo, all); }
+  try { twice.push(...await put(at, todo, all, true)); }
   catch (e) {
     // the whole write is undone when any of it fails. The connection may have gone stale,
     // or one picture may be too much, so each goes again on its own and only what really
     // will not go in is left out
     why = e;
-    for (const n of todo) { try { await put(about, [n], all); } catch (e2) { why = e2; failed.push(n.s.key); } }
-    if (!todo.length) { try { await put(about, [], all); why = null; } catch (e2) { why = e2; } }
+    for (const n of todo) { try { twice.push(...await put(at, [n], all)); } catch (e2) { why = e2; failed.push(n.s.key); } }
+    if (!todo.length) { try { await put(at, [], all); why = null; } catch (e2) { why = e2; } }
   }
   if (todo.length && !failed.length) why = null;
   if (!why || failed.length < todo.length) {
@@ -5523,31 +5622,58 @@ async function keepAll() {
   S.store.why = !why ? '' : (failed.length ? someOf(failed) + (failed.length === 1 ? ' is' : ' are') + ' not backed up: ' : 'The backup could not be written: ') +
     (room ? 'there is no room left in this browser.' : 'the browser would not keep it (' + (why.name || why) + ').') + ' Save or export ' + (failed.length === 1 ? 'it' : 'them') + ' to files.';
   if (why) say(S.store.why, 'bad');
+  else if (twice.length) say(someOf(twice) + (twice.length === 1 ? ' was' : ' were') + ' changed in another tab too. Both versions are backed up.', 'bad');
   drawKept();
 }
-// What is kept is what the last page to write had open, as it always was: with two tabs,
-// a record this page thinks is there may have been taken out by the other since, so then
-// everything is written again rather than only what changed here.
-async function put(about, some, all) {
+// Writes `some` of `all` that is open here, in one go or not at all, and says which of them
+// another tab had changed as well. missing: put back what is open here and another tab took out
+async function put(at, some, all, missing) {
   const db = await openDB();
-  let written = some;
+  let twice, wrote, pix;
   await new Promise((res, rej) => {
-    const tx = db.transaction(['sprites', 'about'], 'readwrite'), sprites = tx.objectStore('sprites');
+    const tx = db.transaction(['sprites', 'about'], 'readwrite'), sprites = tx.objectStore('sprites'), about = tx.objectStore('about');
     let broke = null;
     tx.oncomplete = res;
     tx.onabort = () => rej(broke || tx.error || new Error('stopped'));
     const guard = fn => ev => { try { fn(ev.target.result); } catch (e) { broke = e; tx.abort(); } };
-    tx.objectStore('about').get('now').onsuccess = guard(was => {
-      const mine = !was || was.by === WRITER || (was.by === S.store.by && was.at === S.store.from);
-      if (!mine) written = all;
-      written.forEach(n => sprites.put(n.record()));
-      sprites.getAllKeys().onsuccess = guard(keys => {
-        keys.forEach(id => { if (about.order.indexOf(id) < 0) sprites.delete(id); });
-        tx.objectStore('about').put(about, 'now');
+    about.get('now').onsuccess = guard(was => sprites.getAllKeys().onsuccess = guard(keys => {
+      const fine = !wiping && was && was.v === 1 && Array.isArray(was.order), theirs = (fine && was.pix) || {}, there = new Set(keys);
+      twice = []; wrote = []; pix = {};
+      all.forEach(n => {
+        const base = KNOWN.get(n.id), now = theirs[n.id];
+        if (some.indexOf(n) < 0 && !(missing && !there.has(n.id))) { if (there.has(n.id)) pix[n.id] = now || n.pix; return; }
+        if (there.has(n.id) && now && base && now !== base && now !== n.pix) {
+          // another tab has drawn on it since. If this one has not, theirs is the newer
+          if (n.pix === base) { pix[n.id] = now; wrote.push(n); return; }
+          twice.push(n.s.key);
+          KNOWN.delete(n.id);   // that one is theirs now, and closing this must not take it out
+          n.split();
+        }
+        sprites.put(n.record());
+        wrote.push(n);
+        pix[n.id] = n.pix;
       });
-    });
+      const mine = all.map(n => n.id), order = mine.filter(id => pix[id]);
+      // what is not open here: closed here, so it goes unless another tab changed it since, or
+      // never was open here, so it stays
+      if (fine) was.order.forEach(id => {
+        if (mine.indexOf(id) >= 0 || !there.has(id)) return;
+        if (KNOWN.has(id) && !(theirs[id] && KNOWN.get(id) && theirs[id] !== KNOWN.get(id))) return;
+        order.push(id); pix[id] = theirs[id] || '';
+      });
+      keys.forEach(id => { if (order.indexOf(id) < 0) sprites.delete(id); });
+      const on = spr();
+      about.put({ v: 1, at, order, si: Math.max(0, on ? order.indexOf(on._id) : 0), pix }, 'now');
+    }));
   });
-  written.forEach(n => { n.s._keptSig = n.sig; });
+  wiping = false;
+  wrote.forEach(n => { n.s._keptSig = n.sig; });
+  // one not written keeps what this tab knew of it, or a change another tab made meanwhile
+  // would pass for one this tab has seen
+  const was = new Map(KNOWN);
+  KNOWN.clear();
+  all.forEach(n => { if (pix[n.id]) KNOWN.set(n.id, wrote.indexOf(n) >= 0 ? n.pix : was.get(n.id) || pix[n.id]); });
+  return twice;
 }
 // The last chance to write, for the page that is closed mid-stroke. The database answers
 // later, and a page on its way out may not be there to hear, so the sprites it has not
@@ -5555,12 +5681,22 @@ async function put(about, some, all) {
 function lastWrite() {
   if (!(saveTimer || saving) || !S.store.on || S.store.stuck || restoring) return;
   try {
-    const now = S.sprites.map(keptNow).filter(n => !isKept(n)).map(n => n.record());
-    window.localStorage.setItem(LAST_KEY, JSON.stringify({ v: 1, at: Date.now(), order: S.sprites.map(keptId), si: Math.max(0, S.si), sprites: now }));
+    const all = S.sprites.map(keptNow), ids = all.map(n => n.id);
+    // each with the picture it was drawn over, to tell whether another tab got there first
+    const some = all.filter(n => !isKept(n)).map(n => ({ rec: n.record(), pix: n.pix, base: KNOWN.get(n.id) || '' }));
+    window.localStorage.setItem(LAST_KEY + '-' + WRITER, JSON.stringify({ v: 2, at: Date.now(), order: ids, si: Math.max(0, S.si), some,
+      gone: [...KNOWN.keys()].filter(id => ids.indexOf(id) < 0) }));
   } catch (e) { dropNote(); }   // too big for a note: the save below still has its chance
   saveStore();
 }
-function dropNote() { try { window.localStorage.removeItem(LAST_KEY); } catch (e) { /* nothing to do */ } }
+let notesRead = [];   // notes other pages left, which this one has taken in and not yet written
+function dropNote() {
+  try { [LAST_KEY + '-' + WRITER].concat(notesRead).forEach(k => window.localStorage.removeItem(k)); } catch (e) { /* nothing to do */ }
+  notesRead = [];
+}
+function notesLeft() {
+  try { return Object.keys(window.localStorage).filter(k => k.indexOf(LAST_KEY) === 0); } catch (e) { return []; }
+}
 
 // ---------- reading it back ----------
 function parsed(key) { try { return JSON.parse(window.localStorage.getItem(key)); } catch (e) { return null; } }
@@ -5573,17 +5709,37 @@ async function readKept() {
   const old = parsed(STORE_KEY), oldFine = !!old && old.v === 1 && Array.isArray(old.sprites);
   if (about && !(about.v === 1 && Array.isArray(about.order))) return 'stuck';
   if (!about && hasOld() && !oldFine) return 'stuck';
+  if (about) about.order.forEach(id => KNOWN.set(id, (about.pix || {})[id] || ''));
   // an older copy of this page, in another tab, may still be writing the old way
   if (oldFine && (!about || old.at > about.at)) return { at: old.at, si: old.si, sprites: old.sprites, moved: true };
-  const byId = new Map(records.map(r => [r.id, r]));
-  const note = parsed(LAST_KEY);
-  if (note && note.v === 1 && Array.isArray(note.order) && Array.isArray(note.sprites) && (!about || note.at > about.at)) {
-    note.sprites.forEach(r => { if (r && r.id) byId.set(r.id, r); });
-    return { at: note.at, si: note.si, sprites: note.order.map(id => byId.get(id)), moved: true };
-  }
-  if (!about) return null;
-  S.store.by = about.by; S.store.from = about.at;
-  return { at: about.at, si: about.si, sprites: about.order.map(id => byId.get(id)), moved: false };
+  const byId = new Map(records.map(r => [r.id, r])), pix = (about && about.pix) || {};
+  let order = about ? about.order.slice() : [], si = about ? about.si : 0, at = about ? about.at : 0, moved = false;
+  notesRead = notesLeft();
+  notesRead.map(parsed).filter(Boolean).sort((a, b) => a.at - b.at).forEach(note => {
+    if (!Array.isArray(note.order)) return;
+    let some = note.some;
+    // a note from before tabs were told apart is of everything that was open
+    if (note.v === 1) { if (!Array.isArray(note.sprites) || (about && note.at <= about.at)) return; some = note.sprites.map(rec => ({ rec })); order = []; }
+    if (!Array.isArray(some)) return;
+    const ids = note.order.slice();
+    some.forEach(n => {
+      if (!n || !n.rec || !n.rec.id) return;
+      const id = n.rec.id, now = byId.has(id) && pix[id];
+      if (now && n.pix && now === n.pix) return;   // it got there after all
+      if (now && n.base && now !== n.base) {
+        n.rec.id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        ids.splice(ids.indexOf(id) + 1, 0, n.rec.id);
+      }
+      byId.set(n.rec.id, n.rec);
+      moved = true;
+    });
+    (note.gone || []).forEach(id => { order = order.filter(x => x !== id); moved = true; });
+    if (ids.join() !== order.join()) moved = true;
+    order = ids.filter(id => byId.has(id)).concat(order.filter(id => ids.indexOf(id) < 0));
+    si = note.si; at = Math.max(at, note.at);
+  });
+  if (!about && !order.length) return null;
+  return { at, si, sprites: order.map(id => byId.get(id)), moved };
 }
 var loads = 0;   // Forget all while it is still coming back stops it
 async function loadStore() {
@@ -5690,6 +5846,7 @@ async function bringBack(rec) {
   }
   if (Array.isArray(rec.destWrote) && rec.destWrote.every(aFileName)) s.destWrote = rec.destWrote.slice();
   s.links = cleanLinks(rec.links);
+  if (rec.seen && typeof rec.seen === 'object') Object.keys(rec.seen).forEach(n => { if (aFileName(n) && /^\d+x\d+:-?\d+:-?\d+$/.test(rec.seen[n])) sawFile(s, n, rec.seen[n]); });
   if (rec.tilePitch) s.tilePitch = rec.tilePitch;
   if (rec.sheet && rec.sheet.cw > 0) s.sheet = { cw: rec.sheet.cw, ch: rec.sheet.ch, gap: rec.sheet.gap || 0, ox: rec.sheet.ox || 0, oy: rec.sheet.oy || 0 };
   if (rec.cellPitch) s.cellPitch = rec.cellPitch;
@@ -5742,39 +5899,32 @@ function relink(list) {
     return checkFiles(list);
   }).catch(function () { /* an app that cannot say: the files can still be opened again */ });
 }
-// is what each sprite's files hold what is on screen? Asked once, as the links come back:
-// the files can have been changed by something else since, and saving would write over it
-function checkFiles(list) {
-  var outside = [], changed = false;
-  return list.reduce(function (p, s) {
-    return p.then(function () {
-      if (S.sprites.indexOf(s) < 0 || isHeavy(s) || !(s.dest || s.handles.length)) return;
-      var sig = fileSig(s), disk = s.disk, names = s.dest ? exportNames(s) : placeNames(s);
-      return Promise.all(names.map(function (n, i) {
-        return (s.dest ? s.dest.handle.getFileHandle(n) : Promise.resolve(handleFor(s, n))).then(function (h) {
-          return h && h.getFile ? h.getFile().then(readPixels) : null;
-        }).then(function (d) {
-          if (!d) return 'none';
-          if (d.w !== s.w || d.h !== s.h) return 'other';
-          if (samePixels(d.px, s.frames[i])) return 'same';
-          var out = frameCanvas(s, i).getContext('2d').getImageData(0, 0, s.w, s.h).data;
-          return samePixels(d.px, new Uint8ClampedArray(out)) ? 'same' : 'other';
-        }, function () { return 'none'; });
-      })).then(function (r) {
-        if (s.disk !== disk || fileSig(s) !== sig) return;   // drawn on or saved meanwhile
-        var was = saveState(s), same = r.every(function (x) { return x === 'same'; });
-        if (same && was === 'no') { markDisk(s, 0, s.dest ? s.dest.label : s.handles[0].dir); changed = true; }
-        if (!same && was !== 'no') {
-          s.disk = null; changed = true;
-          if (r.indexOf('other') >= 0) { s.outside = true; outside.push(s.key); }
-        }
-      });
-    });
-  }, Promise.resolve()).then(function () {
-    if (changed) { scheduleSave(); redraw(); }
-    if (outside.length) say('Changed outside Myrling since you saved: ' + someOf(outside) + '. Saving here writes over that.', 'bad');
-  });
+// Is what each sprite's files hold what is on screen, and is it what Myrling last saw there?
+// Asked as the links come back, and of the sprite on screen whenever the window is
+// returned to, since that is when another program has had its turn.
+async function checkFiles(list) {
+  const outside = [];
+  for (const s of list) {
+    if (S.sprites.indexOf(s) < 0 || s.w * s.h > 1 << 20) continue;   // a save looks at the big ones too
+    const spots = spotsOf(s).filter(p => p.handle);
+    if (!spots.length || writing) continue;
+    const sig = fileSig(s), disk = s.disk, seen = s.seen, now = [];
+    for (const p of spots) now.push(await fileNow(p));
+    // drawn on or saved meanwhile, or nobody can say
+    if (writing || s.disk !== disk || s.seen !== seen || fileSig(s) !== sig || now.indexOf('locked') >= 0) continue;
+    const match = spots.map((p, j) => !!now[j] && (now[j].hash === pixelsHash({ w: s.w, h: s.h, px: s.frames[p.i] }) || now[j].hash === wouldWrite(s, p.i)));
+    const news = spots.some((p, j) => !match[j] && now[j] && seen && seen[p.name] && now[j].hash !== seen[p.name]);
+    const was = saveState(s), all = match.every(Boolean) && spots.length === s.frames.length, wasOut = s.outside;
+    spots.forEach((p, j) => { if (match[j] && !(seen && seen[p.name] === now[j].hash)) sawFile(s, p.name, now[j].hash); });
+    if (all && was === 'no') markDisk(s, 0, s.dest ? s.dest.label : s.handles[0].dir);
+    if (!all && was !== 'no') s.disk = null;
+    s.outside = news || (!all && was !== 'no' && now.some((d, j) => d && !match[j]));
+    if (s.outside && !wasOut) outside.push(s.key);
+    if (s.disk !== disk || s.seen !== seen || s.outside !== wasOut) changed(s);
+  }
+  if (outside.length) say('Changed outside Myrling: ' + someOf(outside) + '. Save compares the two before it writes.', 'bad');
 }
+window.addEventListener('focus', function () { if (spr() && !restoring) checkFiles([spr()]); });
 function when(ms) {
   if (!ms) return 'earlier';
   var d = new Date(ms), now = new Date();
@@ -5834,9 +5984,10 @@ function forgetAll() {
   dropNote();
   loads++; restoring = false;
   S.sprites = []; S.si = -1; S.store.at = 0; S.store.bytes = 0; S.store.why = ''; S.store.stuck = false;
-  lift = null;   // whatever was floating went with its sprite
+  dropSelection(true);   // whatever was floating went with its sprite
   setPlaying(false);
   selectSprite(-1);
+  wiping = true;
   saveStore();   // nothing is open, so that is what is kept
   say('Forgotten. Nothing is open and nothing is kept.', 'good');
 }
@@ -5907,6 +6058,8 @@ function saveKeys() {
   try { window.localStorage.setItem(KEYS_KEY, JSON.stringify(KEYS)); } catch (e) { /* nowhere to keep it */ }
 }
 var keyWait = null;   // the action waiting for its new key
+function stopKeyWait() { if (keyWait) { keyWait = null; drawKeys(); } }
+function usualKeys() { KEYS = Object.assign({}, KEY_DEFAULTS); keyWait = null; saveKeys(); }
 function drawKeys() {
   var box = $('keyRows'), fk = focusMark(box);
   box.innerHTML = '';
@@ -5989,6 +6142,10 @@ function setColor(c) {
 var MAC = /Mac/.test(navigator.platform || '') || /Macintosh/.test(navigator.userAgent || '');
 function secondary(e) { return e.button === 2 || (e.button === 0 && e.ctrlKey && MAC); }
 var drag = null;
+var strokeSeen = null;   // marks pixels already blended in the stroke under way
+var sprayTimer = null;   // keeps a held spray puffing while the pointer stands still
+var clipCell = null;     // the rect a stroke is penned into, set at pointerdown, null when off
+function unpen() { clipCell = null; }
 var dragPid = null;   // the pointer that started the stroke; another cannot steer or end it
 function pxAt(e) {
   var r = $('canvasSizer').getBoundingClientRect();
@@ -6014,7 +6171,7 @@ stage.addEventListener('pointerdown', function (e) {
   // the first stroke rather than orphaning it, and its spray timer with it
   if (drag) endDrag();
   dragPid = e.pointerId;
-  if (frameFocus) { frameFocus = false; $('frames').className = ''; }
+  leaveFrames();
   var p = pxAt(e);
   // the press marks the cell it lands in, whatever the tool, and with In cell on it
   // pens the whole stroke there. A press in a gutter pens nothing.
@@ -6030,7 +6187,7 @@ stage.addEventListener('pointerdown', function (e) {
   // would leave the press drawing nothing at all
   try { stage.setPointerCapture(e.pointerId); } catch (err) { /* the moves still land while over the stage */ }
   if (S.tool === 'pick') { clipCell = null; eyedrop(p.x, p.y); return; }
-  if (S.tool === 'fill') { mirrorFill(p.x, p.y, secondary(e)); clipCell = null; commit(); redraw(); return; }
+  if (S.tool === 'fill') { mirrorFill(p.x, p.y, secondary(e)); clipCell = null; commit(null, true); return; }
   if (S.tool === 'select') {
     if (S.sel && ptInSel(p.x, p.y)) {
       if (!lift) beginLift();
@@ -6163,10 +6320,7 @@ function endDrag(e) {
   strokeSeen = null;
   clipCell = null;
   var was = drag.mode, on = drag.s; drag = null;
-  // a commit that makes a step has redrawn already; redrawing again ran every panel a
-  // second time for nothing
-  var made = (was === 'draw' || was === 'move' || was === 'line' || was === 'square' || was === 'spray') && commit(on);
-  if (!made) redraw();
+  if (was === 'draw' || was === 'move' || was === 'line' || was === 'square' || was === 'spray') commit(on, true); else redraw();
 }
 stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
@@ -6222,7 +6376,7 @@ function zoomAt(nz, cx, cy) {
   wrap.scrollTop += (r2.top + py * nz) - cy;
   // only the canvas and its zoom label change with the zoom. A whole redraw ran the
   // checks, the preview and every thumbnail on each notch of the wheel
-  if (canvasRaf) { cancelAnimationFrame(canvasRaf); canvasRaf = 0; }
+  dropPaint();
   paintCanvas();
 }
 
@@ -6644,8 +6798,8 @@ function dsShrink(img, tw, th) {
       else votes[kk] = (votes[kk] || 0) + a;
     }
     if (cover < rx * ry * 0.5) continue;
-    var pick = null, pv = 0;
-    Object.keys(votes).forEach(function (k) { if (votes[k] > pv) { pv = votes[k]; pick = k; } });
+    var pick = null, most = 0;
+    Object.keys(votes).forEach(function (k) { if (votes[k] > most) { most = votes[k]; pick = k; } });
     if (!pick) pick = rim;
     var c = pick.split(',').map(Number), o = (y * tw + x) * 4;
     out.px[o] = c[0]; out.px[o + 1] = c[1]; out.px[o + 2] = c[2]; out.px[o + 3] = 255;
@@ -7454,7 +7608,7 @@ $('bAiGo').onclick = function () {
   closeAi();
   var made = S.sprites.length - at;
   selectSprite(S.sprites.length - 1);
-  scheduleSave();
+  changed();
   say('Opened ' + made + (made === 1 ? ' sprite' : ' sprites') + ', ' + size + ' × ' + size +
     (spr().frames.length > 1 ? ' with ' + spr().frames.length + ' frames' : '') +
     (spr().dest ? '. Save puts it in ' + spr().dest.label : ''), 'good');
@@ -7473,7 +7627,7 @@ function takeLinks(s, among) {
   var old = fits.filter(same)[0], kept = !old;
   if (!old) old = fits.filter(function (x) { return x.opened; })[0];
   if (!old) return null;
-  old.handles = s.handles; old.opened = true;
+  old.handles = s.handles; old.opened = true; old.seen = s.seen;
   old.fileKey = s.fileKey; old.keepNames = s.keepNames; old.places = s.places;
   old.frames.forEach(function (f, i) { f.file = s.frames[i] ? s.frames[i].file : ''; });
   old.hist.forEach(function (h) { h.files = h.frames.map(function (f, i) { return s.frames[i] && s.frames[i].file || ''; }); });
@@ -7502,6 +7656,7 @@ function openGroups(groups, got) {
     s.bytes = g.items.map(function (d) { return d.size || 0; });   // the size of each file as it arrived
     s.handles = g.items.map(function (d) { return d.handle; }).filter(Boolean);  // the files themselves, for Save over
     if (s.handles.length) rememberPlace(s.handles[0], null, s.handles[0].dir || '');
+    g.items.forEach(function (d) { sawFile(s, d.file, pixelsHash(d)); });
     var back = takeLinks(s, here);
     if (back) { linked.push(back); return; }
     if (already[key]) again.push(key);
@@ -7534,8 +7689,7 @@ function openGroups(groups, got) {
   if (got.skipped) msg += '. ' + got.skipped + ' file(s) were not PNGs';
   if (got.enlarged) msg += '. ' + got.enlarged + (got.enlarged === 1 ? ' looks' : ' look') + ' like small pixel art drawn big: Clean up AI art in the + menu shrinks ' + (got.enlarged === 1 ? 'it' : 'them');
   say(msg, got.bad.length || again.length ? 'bad' : 'good');
-  checkAlpha();
-  scheduleSave();
+  changed();
 }
 // more frames for a sprite that is open, from the From file button or a drop on its row
 function addFiles(s, files) {
@@ -7558,7 +7712,7 @@ function addPictures(s, got) {
     if (s === spr()) dropSelection();   // the box was drawn on the frame being left
     s.cur = s.frames.length - 1;
   }
-  commit(s); checkAlpha(); redraw();
+  commit(s);
   var msg = 'Added ' + n + (n === 1 ? ' frame' : ' frames') + ' to ' + s.key;
   if (wrong.length) msg += '. ' + wrong.length + (wrong.length === 1 ? ' was' : ' were') + ' a different size (' + someOf(wrong) + ') and skipped';
   if (got.bad.length) msg += '. Could not read ' + someOf(got.bad);
@@ -7586,7 +7740,7 @@ function snapAlpha() {
       else { f[i - 3] = 0; f[i - 2] = 0; f[i - 1] = 0; f[i] = 0; }
     }
   });
-  commit(); checkAlpha(); redraw();
+  commit();
   say('Snapped ' + n + ' pixels to solid or clear', 'good');
 }
 
@@ -7603,8 +7757,7 @@ function selectSprite(i) {
   var s = spr();
   if (s) { $('key').value = s.key; $('key').title = s.key; $('family').value = s.family; s.softDismissed = false; }
   else $('key').value = '';   // no sprite, no name: the path bar should not name a ghost
-  if (s && sheetOf(s)) lastSheet = s;
-  else if (S.sprites.indexOf(lastSheet) < 0) lastSheet = null;   // a closed sheet is not held on to
+  noteSheet(s);
   setPlaying(false);
   checkAlpha();
   // show the stage first so Fit can measure it, and pick zoom BEFORE the first
@@ -7672,7 +7825,7 @@ function exportAll(force) {
   s.key = cleanName($('key').value) || 'sprite';
   s.family = cleanName($('family').value) || 'creatures';
   $('key').value = s.key; $('key').title = s.key; $('family').value = s.family;
-  touched(s); scheduleSave();
+  changed(s);
 
   var r = fullCheck(s);
   if (r.bad.length && !force) {
@@ -7696,8 +7849,7 @@ function exportAll(force) {
     if (counts) wroteDisk(s, sig, 'your Downloads folder');
     say('Downloaded ' + (idx.length > 1 ? idx.length + ' files' : names[idx[0]]) + '. Move ' + (idx.length > 1 ? 'them' : 'it') + ' into art-live/' + s.family + '/, then run npm run pack-art.' +
       (soft ? ' ' + soft + ' part see-through pixels were made solid.' : ''), 'good');
-    scheduleSave();
-    redraw();
+    changed(s);
   }, function (err) {
     say('Could not make ' + (err && err.message || 'the PNG') + '. The browser would not encode it.', 'bad');
   });
@@ -7734,23 +7886,25 @@ function askWrite(h) {
 function letGo(w) {
   try { if (w && w.abort) Promise.resolve(w.abort()).catch(function () { /* already gone */ }); } catch (e) { /* already gone */ }
 }
-function writeFrame(s, i, h) {
+function framePNG(s, i) {
   return new Promise(function (res, rej) {
-    frameCanvas(s, i).toBlob(function (b) {
-      if (!b) { rej(new Error('could not encode the PNG')); return; }
-      h.createWritable().then(function (w) {
-        return w.write(b).then(function () { return w.close(); }, function (err) { letGo(w); throw err; });
-      }).then(res, rej);
-    }, 'image/png');
+    frameCanvas(s, i).toBlob(function (b) { if (b) res(b); else rej(new Error('could not encode the PNG')); }, 'image/png');
   });
 }
+async function writeFrame(s, i, h) {
+  const png = await framePNG(s, i), w = await h.createWritable();
+  try { await w.write(png); } catch (e) { letGo(w); throw e; }
+  await w.close();
+  return png;
+}
+
 // returns true when the checks refused it, so the button can arm a Save anyway press
 function saveOver(force) {
   var s = spr(); if (!s) return false;
   s.key = cleanName($('key').value) || 'sprite';
   s.family = cleanName($('family').value) || 'creatures';
   $('key').value = s.key; $('key').title = s.key; $('family').value = s.family;
-  touched(s); scheduleSave();
+  changed(s);
 
   var r = fullCheck(s);
   if (r.bad.length && !force) {
@@ -7761,7 +7915,7 @@ function saveOver(force) {
   }
   // the name changed under the button between redraws: fall back to plain export
   if (!hasPlace(s)) { exportAll(force); return false; }
-  writeSprite(s).then(function (res) { say(res.msg, res.tone); scheduleSave(); redraw(); });
+  saveNow(s);
   return false;
 }
 // somewhere Save can write without asking: a chosen folder, or files of these names
@@ -7775,83 +7929,182 @@ function savedWords(s, n) {
   else if (!packSaid) { packSaid = true; w += ' Run npm run pack-art to see it in the game.'; }
   return w;
 }
-// writes one sprite where it goes and says how that went, as { ok, msg, tone }; the
-// checks are the caller's to make first
-function writeSprite(s) {
-  var names = exportNames(s);
-
-  // a chosen folder takes every frame, whatever the files were called before
-  if (s.dest && s.dest.handle) {
-    var dsoft = hardOn() ? countSoft(s) : 0;
-    return askWrite(s.dest.handle).then(function (ok) {
-      if (!ok) return { ok: false, tone: 'bad', msg: 'The browser was not allowed to write in ' + s.dest.label + '. Nothing was touched.' };
-      var dchain = Promise.resolve(), dsig = fileSig(s), dplace = s.dest.label;
-      names.forEach(function (n, i) {
-        dchain = dchain.then(function () {
-          return s.dest.handle.getFileHandle(n, { create: true }).then(function (h) { return writeFrame(s, i, h); });
-        });
-      });
-      return dchain.then(function () {
-        s.bytes = [];
-        wroteDisk(s, dsig, dplace);
-        // a rename or a deleted frame leaves last save's files behind; say so, as Save over does
-        var left = (s.destWrote || []).filter(function (n) { return names.indexOf(n) < 0; });
-        s.destWrote = names.slice();
-        return { ok: true, tone: 'good', msg: savedWords(s, names.length) +
-          (dsoft ? ' ' + dsoft + ' part see-through pixels were made solid.' : '') +
-          (left.length ? ' ' + left.join(', ') + ' from the last save ' + (left.length > 1 ? 'are' : 'is') + ' still in the folder.' : '') };
-      }, function () {
-        s.disk = null;   // some of the files may be new and some old
-        return { ok: false, tone: 'bad', msg: 'Could not write into ' + s.dest.label + '. The folder may have moved. Export still works.' };
-      });
-    }, function () {
-      return { ok: false, tone: 'bad', msg: 'The browser would not ask for leave to write in ' + s.dest.label + '. Nothing was touched. Press Save again.' };
-    });
-  }
-
-  names = placeNames(s);
-  var inPlace = [], fresh = [];
-  names.forEach(function (n, i) {
-    var h = handleFor(s, n);
-    if (h) inPlace.push({ i: i, name: n, h: h });
-    else fresh.push({ i: i, name: n });
-  });
-
-  var soft = hardOn() ? countSoft(s) : 0;
-  var wrote = [], blocked = [], failed = [], sig = fileSig(s);
-  var chain = Promise.resolve();
-  inPlace.forEach(function (p) {
-    chain = chain.then(function () {
-      return askWrite(p.h).then(function (ok) {
-        if (!ok) { blocked.push(p.name); return; }
-        return writeFrame(s, p.i, p.h).then(
-          function () { wrote.push(p.name); },
-          function () { failed.push(p.name); });
-      }, function () { blocked.push(p.name); });
-    });
-  });
-  // a frame added since opening has no file yet, so it goes to downloads as before
-  fresh.forEach(function (p) {
-    chain = chain.then(function () { return saveFrame(s, p.i, p.name).catch(function () { failed.push(p.name); }); });
-  });
-  return chain.then(function () {
-    if (blocked.length || failed.length) { if (wrote.length) s.disk = null; }
-    else wroteDisk(s, sig, inPlace[0].h.dir || '');
-    if (wrote.length) s.bytes = [];   // what is on disk now is exactly what this editor writes
-    var list = function (a) { return a.join(', '); };
-    var bits = [];
-    var realDir = inPlace.length && inPlace[0].h.dir ? inPlace[0].h.dir : null;
-    if (wrote.length) bits.push(savedWords(s, wrote.length).replace(/\.$/, ''));
-    if (fresh.length) bits.push(list(fresh.map(function (p) { return p.name; })) + (fresh.length > 1 ? ' are new frames' : ' is a new frame') + ' with no file yet, downloaded instead');
-    if (blocked.length) bits.push('The browser held back ' + list(blocked) + '. It asks once per file: press Save over again');
-    if (failed.length) bits.push('Could not write ' + list(failed) + '. The file may have moved. Export still works');
-    var stale = (s.handles || []).filter(function (h) { return h && names.indexOf(h.name) < 0; }).map(function (h) { return h.name; });
-    if (wrote.length && stale.length) bits.push(list(stale) + ' on disk ' + (stale.length > 1 ? 'are' : 'is') + ' not a frame of this sprite any more. Delete ' + (stale.length > 1 ? 'them yourself if they' : 'it yourself if it') + ' should go');
-    var ok = !!wrote.length && !blocked.length && !failed.length;
-    if (ok && soft) bits.push(soft + ' part see-through pixels were made solid');
-    return { ok: ok, tone: ok ? 'good' : 'bad', msg: bits.join('. ') + (bits.length ? '.' : '') };
+// ---------- is the file still the one we know ----------
+// s.seen is what each of its files held when Myrling last read or wrote it, by name, as a
+// hash of the pixels. A save looks again just before it writes. Another program, git, or
+// another sprite here may have put something else in the file, and then the choice is yours.
+function pixelsHash(d) { return frameHash({ w: d.w, h: d.h }, d.px); }
+function sawFile(s, name, hash) { s.seen = Object.assign({}, s.seen, { [name]: hash }); }
+// the files a save of this sprite writes: { i, name, handle(make) }, handle being null for a
+// frame that has no file of its own
+function spotsOf(s) {
+  const folder = s.dest && s.dest.handle;
+  return (folder ? exportNames(s) : placeNames(s)).map((name, i) => {
+    if (folder) return { i, name, handle: make => folder.getFileHandle(name, make ? { create: true } : undefined) };
+    const h = handleFor(s, name);
+    return { i, name, handle: h && (async () => h) };
   });
 }
+// What a file holds at this moment, { w, h, px, hash }. null: there is no such file, or it is
+// empty. 'locked': the browser will not say. 'odd': something that is not a picture.
+async function fileNow(spot) {
+  let file;
+  try {
+    let h = await spot.handle(false);
+    // the Mac app up to 1.2 answers for a picked file with what was in it when it was picked;
+    // the same file asked for again by its id is read again
+    if (h && h.id && window.myrlingRelink) h = (await window.myrlingRelink([h.id]))[h.id];
+    if (!h) return null;
+    file = await h.getFile();
+  } catch (e) { return /^(NotAllowed|Security)Error$/.test(e && e.name) ? 'locked' : null; }
+  if (!file.size) return null;
+  try { const d = await readPixels(file); return { w: d.w, h: d.h, px: d.px, hash: pixelsHash(d) }; }
+  catch (e) { return 'odd'; }
+}
+function wouldWrite(s, i) {
+  return pixelsHash({ w: s.w, h: s.h, px: frameCanvas(s, i).getContext('2d').getImageData(0, 0, s.w, s.h).data });
+}
+// the files that hold something else than they did, and than this would put in them
+async function clashes(s, spots) {
+  const found = [];
+  for (const p of spots) {
+    const now = await fileNow(p), known = s.seen && s.seen[p.name];
+    if (!now || now === 'locked' || (known && now.hash === known) || now.hash === wouldWrite(s, p.i)) continue;
+    found.push({ i: p.i, name: p.name, known: !!known, now: now === 'odd' ? null : now });
+  }
+  return found;
+}
+
+// ---------- writing one sprite ----------
+// Writes a sprite where it goes and says how that went, as { ok, msg, tone }, or { clash }
+// with nothing written when a file is not the one Myrling knows. over: write anyway. The
+// checks are the caller's to make first.
+let writing = 0;   // a look at the files during a save would take the save for somebody else
+async function writeSprite(s, over) {
+  writing++;
+  try { return await writeOut(s, over); } finally { writing--; }
+}
+async function writeOut(s, over) {
+  const folder = s.dest && s.dest.handle, label = folder ? s.dest.label : '';
+  const spots = spotsOf(s), fresh = spots.filter(p => !p.handle), blocked = [], failed = [], wrote = [];
+  let here = spots.filter(p => p.handle);
+  const bad = msg => ({ ok: false, tone: 'bad', msg });
+
+  // leave to write: once for a folder, once for each file
+  if (folder) {
+    let ok;
+    try { ok = await askWrite(folder); }
+    catch (e) { return bad('The browser would not ask for leave to write in ' + label + '. Nothing was touched. Press Save again.'); }
+    if (!ok) return bad('The browser was not allowed to write in ' + label + '. Nothing was touched.');
+  } else {
+    for (const p of here) {
+      let ok = false;
+      try { ok = await askWrite(await p.handle()); } catch (e) { /* the same as a no */ }
+      if (!ok) blocked.push(p.name);
+    }
+    here = here.filter(p => blocked.indexOf(p.name) < 0);
+  }
+  if (!over) {
+    const clash = await clashes(s, here);
+    if (clash.length) return { ok: false, clash, tone: 'bad', msg: 'Nothing was written: ' + someOf(clash.map(c => c.name)) + ' changed outside Myrling.' };
+  }
+
+  const soft = hardOn() ? countSoft(s) : 0, sig = fileSig(s);
+  for (const p of here) {
+    try {
+      const png = await writeFrame(s, p.i, await p.handle(true));
+      wrote.push(p.name);
+      sawFile(s, p.name, pixelsHash(await readPixels(png)));
+    } catch (e) {
+      failed.push(p.name);
+      if (folder) break;   // the folder itself has gone, so the rest would only fail the same way
+    }
+  }
+  // a frame added since opening has no file yet, so it goes to downloads
+  for (const p of fresh) { try { await saveFrame(s, p.i, p.name); } catch (e) { failed.push(p.name); } }
+
+  if (wrote.length) s.bytes = [];   // what is on disk now is exactly what this editor writes
+  if (!blocked.length && !failed.length) wroteDisk(s, sig, label || (here.length && (await here[0].handle()).dir) || '');
+  else if (wrote.length || folder) s.disk = null;   // some of the files may be new and some old
+  if (folder && failed.length) return bad('Could not write into ' + label + '. The folder may have moved. Export still works.');
+
+  const names = spots.map(p => p.name), many = l => l.length > 1, bits = [];
+  // a rename or a deleted frame leaves the last save's files behind
+  const left = (folder ? s.destWrote || [] : (s.handles || []).filter(Boolean).map(h => h.name)).filter(n => names.indexOf(n) < 0);
+  if (folder) s.destWrote = names.slice();
+  if (wrote.length) bits.push(savedWords(s, wrote.length).replace(/\.$/, ''));
+  if (soft && wrote.length) bits.push(soft + ' part see-through pixels were made solid');
+  if (fresh.length) bits.push(fresh.map(p => p.name).join(', ') + (many(fresh) ? ' are new frames' : ' is a new frame') + ' with no file yet, downloaded instead');
+  if (blocked.length) bits.push('The browser held back ' + blocked.join(', ') + '. It asks once per file: press Save over again');
+  if (failed.length) bits.push('Could not write ' + failed.join(', ') + '. The file may have moved. Export still works');
+  if (wrote.length && left.length) bits.push(left.join(', ') + (many(left) ? ' are' : ' is') + ' still in the folder but not in this sprite any more. Delete ' + (many(left) ? 'them' : 'it') + ' yourself if ' + (many(left) ? 'they' : 'it') + ' should go');
+  const ok = !!wrote.length && !blocked.length && !failed.length;
+  return { ok, tone: ok ? 'good' : 'bad', msg: bits.length ? bits.join('. ') + '.' : '' };
+}
+function saveNow(s, over) {
+  return writeSprite(s, over).then(function (res) {
+    if (res.clash) openClash(s, res.clash); else say(res.msg, res.tone);
+    changed(s);
+  });
+}
+
+// ---------- the file is not the one we know: both, side by side ----------
+let CLASH = null;   // { s, files } while the dialog is up
+function openClash(s, files) {
+  CLASH = { s, files };
+  const names = files.map(c => c.name), one = files.length === 1, known = files.every(c => c.known);
+  $('clHead').textContent = one ? names[0] + (known ? ' has changed' : ' is already there') : files.length + (known ? ' files have changed' : ' files are already there');
+  $('clSays').textContent = known ? 'Something other than Myrling saved ' + (one ? 'it' : 'them') + ' since you last opened or saved ' + s.key + '.'
+    : 'Myrling has not opened or saved ' + (one ? 'this file' : 'these files') + ' as ' + s.key + ' before.';
+  const box = $('clList');
+  box.innerHTML = '';
+  files.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'clrow';
+    [['In the file', c.now && c.now.px, c.now], ['Yours', s.frames[c.i], s]].forEach(([word, px, size]) => {
+      const side = document.createElement('figure'), cap = document.createElement('figcaption');
+      cap.textContent = word + (size ? ' · ' + size.w + ' × ' + size.h : '');
+      if (px) side.appendChild(thumb(px, size.w, size.h, 128)); else side.appendChild(document.createElement('div')).textContent = 'Not a picture Myrling can open';
+      side.appendChild(cap); row.appendChild(side);
+    });
+    if (!one) { const n = document.createElement('div'); n.className = 'hint'; n.textContent = c.name; box.appendChild(n); }
+    box.appendChild(row);
+  });
+  const can = canTake(s, files);
+  $('bClTheirs').disabled = !can;
+  $('bClTheirs').title = can ? '' : 'The file is another size now. Open it as a sprite of its own instead.';
+  showDialog('clashModal');
+  $('bClashClose').focus();
+}
+// the file's pictures can take the place of the sprite's own when they fit in it, or when
+// they are every frame it has and agree on a new size
+function canTake(s, files) {
+  if (!files.every(c => c.now)) return false;
+  if (files.every(c => c.now.w === s.w && c.now.h === s.h)) return true;
+  return !sheetOf(s) && files.length === s.frames.length && files.every(c => c.now.w === files[0].now.w && c.now.h === files[0].now.h);
+}
+function closeClash() { hideDialog('clashModal'); CLASH = null; $('clList').innerHTML = ''; }
+function cancelClash() { closeClash(); say('Nothing was saved. The file is as it was.'); }
+$('bClashClose').onclick = cancelClash;
+$('bClMine').onclick = function () { const c = CLASH; closeClash(); if (c) saveNow(c.s, true); };
+$('bClTheirs').onclick = function () {
+  const c = CLASH;
+  closeClash();
+  if (!c || S.sprites.indexOf(c.s) < 0 || !canTake(c.s, c.files)) return;
+  const s = c.s;
+  if (lift && lift.s === s) dropSelection();
+  s.w = c.files[0].now.w; s.h = c.files[0].now.h;
+  c.files.forEach(f => {
+    s.frames[f.i] = sameFile(f.now.px, s.frames[f.i]);
+    sawFile(s, f.name, f.now.hash);
+  });
+  s.outside = false;
+  commit(s);
+  if (s === spr()) { fitZoom(); redraw(); }
+  checkFiles([s]);   // every frame may be as its file has it now, which is saved
+  say('Took ' + someOf(c.files.map(f => f.name)) + ' from the file. Undo brings yours back.', 'good');
+};
+dialog('clashModal', cancelClash);
 // ---------- Save all: every sprite that is not saved, each where its own Save would go ----------
 // It only writes what Save would write without a question. A sprite with nowhere to go, one
 // the packer would refuse, and one whose file something else has changed since are left
@@ -7869,8 +8122,7 @@ function saveAll() {
   var go = [], nowhere = [], refused = [], outside = [], twin = [];
   var where = function (x) { return (x.dest && x.dest.label) || ((x.handles || [])[0] && x.handles[0].dir) || ''; };
   todo.forEach(function (x) {
-    if (x.outside) outside.push(x.key);
-    else if (!FS_OK || !hasPlace(x)) nowhere.push(x.key);
+    if (!FS_OK || !hasPlace(x)) nowhere.push(x.key);
     else if (fullCheck(x).bad.length) refused.push(x.key);
     // two open sprites of one name write the same files, and the second would win unseen
     else if (S.sprites.some(function (y) { return y !== x && y.key === x.key && where(y) === where(x); })) twin.push(x.key);
@@ -7882,7 +8134,7 @@ function saveAll() {
   var saved = [], failed = [], chain = Promise.resolve();
   go.forEach(function (x) {
     chain = chain.then(function () {
-      return writeSprite(x).then(function (res) { (res.ok ? saved : failed).push(x.key); },
+      return writeSprite(x).then(function (res) { (res.ok ? saved : res.clash ? outside : failed).push(x.key); },
         function () { failed.push(x.key); });
     });
   });
@@ -7893,12 +8145,12 @@ function saveAll() {
     if (failed.length) msg += (msg ? ' ' : '') + 'Could not write ' + someOf(failed) + '. Open ' + (failed.length === 1 ? 'it' : 'each') + ' and press Save to see why.';
     var left = leftWords(nowhere, refused, outside, twin);
     say(msg + (left ? ' ' + left : ''), failed.length || left ? 'bad' : 'good');
-    scheduleSave(); redraw();
+    changed();
   });
 }
 function leftWords(nowhere, refused, outside, twin) {
   var bits = [];
-  if (outside.length) bits.push(someOf(outside) + ' changed outside Myrling since you saved, so ' + (outside.length === 1 ? 'it was' : 'they were') + ' left alone. Save ' + (outside.length === 1 ? 'it' : 'each') + ' on its own to write over that');
+  if (outside.length) bits.push(someOf(outside) + ', because ' + (outside.length === 1 ? 'its file has' : 'their files have') + ' changed outside Myrling. Save ' + (outside.length === 1 ? 'it' : 'each') + ' on its own to compare');
   if (nowhere.length) bits.push(someOf(nowhere) + (nowhere.length === 1 ? ' has' : ' have') + ' no folder yet. Press Save on one to pick it');
   if (refused.length) bits.push('The packer would refuse ' + someOf(refused) + '. The checks panel says why');
   if (twin.length) bits.push(someOf(twin) + (twin.length === 1 ? ' shares' : ' share') + ' a name with another open sprite, so saving would write the same files. Rename one');
@@ -8227,7 +8479,7 @@ $('bNew').onclick = function () {
   defaultDest(made);
   S.sprites.push(made);
   selectSprite(S.sprites.length - 1);
-  scheduleSave();
+  changed();
   say('New blank sprite, ' + n + ' by ' + n + (made.dest ? '. Save puts it in ' + made.dest.label : ''));
 };
 $('bExport').onclick = function () { exportAll(false); };
@@ -8262,7 +8514,7 @@ $('key').onchange = function () {
   var was = s.key;
   s.key = cleanName($('key').value) || 'sprite';
   $('key').value = s.key; $('key').title = s.key;
-  touched(s); scheduleSave(); redraw();
+  changed(s);
   // two sprites of one name write the same files, and the second save quietly wins
   var twin = S.sprites.some(function (x) { return x !== s && x.key === s.key; });
   if (twin && s.key !== was) say('Another open sprite is called ' + s.key + ' too. Saving either writes the same files, so rename one of them.', 'bad');
@@ -8271,8 +8523,8 @@ $('family').oninput = function () { drawPathBar(); };
 $('family').onchange = function () {
   var f = cleanName($('family').value) || 'creatures';
   $('family').value = f;
-  var s = spr(); if (s) { s.family = f; touched(s); scheduleSave(); }
-  redraw();
+  var s = spr(); if (s) s.family = f;
+  changed(s);
 };
 // picks the folder a sprite saves into, and says whether one was picked
 function pickPlace(s) {
@@ -8286,12 +8538,12 @@ function pickPlace(s) {
       kin.concat(s).forEach(function (x) {
         // one just as it was opened, from a place nobody wrote down, is taken to be from here
         var home = x.disk && (x.disk.place === label || (!x.disk.place && x.opened && x.family === fam));
-        if (home) x.disk.place = label; else x.disk = null;
+        if (home) x.disk.place = label; else { x.disk = null; x.seen = null; }
         x.dest = { handle: dh, label: label };
         x.destWrote = null;   // nothing of this sprite is in the new folder yet
       });
       rememberPlace(dh, dh, label);
-      scheduleSave(); redraw();
+      changed(s);
       // where the folder can be read, look rather than suppose
       if (dh.id || !document.documentElement.classList.contains('mac')) checkFiles(kin);
       say('Saving goes to ' + label + ' now, and new sprites go there too.' +
@@ -8346,8 +8598,7 @@ $('tilePitch').oninput = function () {
   // on a sheet the number is the cell's pitch, and the whole picture's is left alone
   var g = sheetOf(s);
   if (g) s.cellPitch = Math.min(g.cw, v); else s.tilePitch = Math.min(s.w, v);
-  scheduleSave();
-  redraw();   // the lap is what the tile and edge checks measure, so they follow it too
+  changed(s);   // the lap is what the tile and edge checks measure, so they follow it too
 };
 $('bRowVariants').onclick = function () {
   UI.rowVariants = UI.rowVariants === false; saveUI();
@@ -8437,7 +8688,6 @@ $('lookPill').onclick = function () {
   }
 };
 $('bPlay2').onclick = function () { setPlaying(!S.playing); };
-$('bEditRefs').onclick = function () { refsEditing = !refsEditing; drawRefs(); };
 $('bAddRef').onclick = function () { addRefSprite($('refDraft').value); $('refDraft').value = ''; };
 $('refDraft').onkeydown = function (e) { if (e.key === 'Enter') { addRefSprite(this.value); this.value = ''; } };
 $('bRefPng').onclick = function () { pickArt(function (all) { all.forEach(function (d) { addRefPng(d.label, d.uri); }); }); };
@@ -8459,14 +8709,14 @@ $('bGroundAdd').onclick = function () {
   pickArt(function (all) {
     var add = [].concat.apply([], all.map(cutTiles)).filter(function (t) { return !MAP.mine.some(function (m) { return sameTile(m, t); }); });
     MAP.mine = add.concat(MAP.mine).slice(0, 256);
-    if (add.length) groundBrush = add[0];
+    if (add.length) setBrush(add[0]);
     saveMap(); drawGroundTiles(); $('groundTiles').scrollTop = 0;
     say(add.length ? 'Added ' + add.length + (add.length === 1 ? ' tile' : ' tiles') : 'Those tiles are in the palette already', 'good');
   });
 };
 $('refFile').onchange = function (e) {
-  var files = Array.prototype.slice.call(e.target.files), then = artFor;
-  e.target.value = ''; artFor = null;
+  var files = Array.prototype.slice.call(e.target.files), then = artWanted();
+  e.target.value = '';
   if (!files.length || !then) return;
   readAll(files).then(function (got) {
     got.good.sort(inOrder).forEach(function (d) {
@@ -8477,7 +8727,6 @@ $('refFile').onchange = function (e) {
     if (got.bad.length) say('Could not read ' + someOf(got.bad), 'bad');
   });
 };
-$('bEditRules').onclick = function () { rulesEditing = !rulesEditing; drawRulesEdit(); };
 $('bAddRule').onclick = function () {
   var n = $('ruleDraft').value.trim(); if (!n) return;
   UI.customRules = customRules(); UI.customRules.push({ id: 'c' + Date.now(), name: n, on: true });
@@ -8665,7 +8914,7 @@ function plOpen(rec) {
     S.sprites.push(sp);
     selectSprite(S.sprites.length - 1);
     closeGen();
-    checkAlpha(); scheduleSave();
+    changed();
     say('Opened as a sprite. The checks say what the packer would think of it.', 'good');
   };
   im.onerror = function () { say('Could not read that image back', 'bad'); };
@@ -8825,10 +9074,7 @@ plMoveKey();
 $('bPlSaveAll').onclick = plSaveAll;
 dialog('settings', closeSettings);
 $('bKeysReset').onclick = function () {
-  KEYS = {};
-  for (var a in KEY_DEFAULTS) KEYS[a] = KEY_DEFAULTS[a];
-  keyWait = null;
-  saveKeys(); drawKeys(); buildTools(); drawMirrorRow();
+  usualKeys(); drawKeys(); buildTools(); drawMirrorRow();
   say('The keys are back to the usual ones', 'good');
 };
 $('bSnap').onclick = snapAlpha;
@@ -8891,8 +9137,7 @@ window.addEventListener('dragover', function (e) { e.preventDefault(); });
 window.addEventListener('dragleave', function () { if (--dragDepth <= 0) { dragDepth = 0; $('drop').className = ''; } });
 window.addEventListener('drop', function (e) {
   e.preventDefault(); dragDepth = 0; $('drop').className = '';
-  if (frameDrag !== null) { frameDrag = null; drawFrames(); return; }   // let go outside the row: nothing moves
-  if (spriteDrag !== null) { spriteDrag = null; drawStrip(); return; }
+  if (dropRow()) return;
   var dt = e.dataTransfer;
   if (!dt) return;
   // let go over the frames row, with a sprite open, they are more frames for it. The veil
@@ -8924,7 +9169,7 @@ window.addEventListener('keydown', function (e) {
   var el = e.target, t = el.tagName;
   if ((e.metaKey || e.ctrlKey) && !e.altKey && String(e.key).toLowerCase() === 's') {
     e.preventDefault();
-    if (keyWait) { keyWait = null; drawKeys(); }
+    stopKeyWait();
     if (drag) endDrag();
     if ((t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') && el.blur) el.blur();   // fires its change first
     // and should the change not have fired (a value put in by autofill or a script), the
@@ -8940,7 +9185,7 @@ window.addEventListener('keydown', function (e) {
   // menu, which carries the same shortcuts, zoomed a second step
   if ((e.metaKey || e.ctrlKey) && !e.altKey && /^[-+=_0]$/.test(e.key) && spr()) {
     e.preventDefault();
-    if (keyWait) { keyWait = null; drawKeys(); }
+    stopKeyWait();
     if (e.key === '0') $('zoomLabel').click();
     else if (e.key === '-' || e.key === '_') $('zOut').click();
     else $('zIn').click();
@@ -8961,7 +9206,7 @@ window.addEventListener('keydown', function (e) {
   if (keyWait) {
     if (bare) return;
     if (!meta) { e.preventDefault(); assignKey(e.key); return; }
-    keyWait = null; drawKeys();
+    stopKeyWait();
   }
   // the keyboard's own presses: Enter or Space on a focused button, or on a row acting as
   // one, presses it, and the arrows walk a row of choices. Only for focus the keyboard put
@@ -9074,7 +9319,7 @@ window.addEventListener('keydown', function (e) {
 window.addEventListener('keyup', function (e) {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     settleNudge();
-    commit();
+    commit(null, true);
   }
 });
 window.addEventListener('resize', function () { if (spr()) { paintCanvas(); fitStagebar(); } drawPreview(); });
@@ -9091,8 +9336,8 @@ loadStore();
 
 // the settings modal. The Mac menu bar's Settings item still calls showKeys, so the
 // old door opens the new room.
-function openSettings() { keyWait = null; drawKeys(); drawColours(); showDialog('settings'); $('bSettingsClose').focus(); }
-function closeSettings() { keyWait = null; drawKeys(); hideDialog('settings'); }
+function openSettings() { stopKeyWait(); drawKeys(); drawColours(); showDialog('settings'); $('bSettingsClose').focus(); }
+function closeSettings() { stopKeyWait(); hideDialog('settings'); }
 function showKeys() { openSettings(); }
 
 // a small door for checking the tool from the outside
