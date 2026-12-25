@@ -36,14 +36,18 @@ final class Server {
     let out = Pipe()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     process.arguments = ["python3", "-c", """
-      import http.server, sys, functools
+      import http.server, socketserver, sys, functools
+      # the usual one looks its own name up as it starts, which can take half a minute
+      class S(http.server.ThreadingHTTPServer):
+          def server_bind(self):
+              socketserver.TCPServer.server_bind(self); self.server_name, self.server_port = self.server_address
       class H(http.server.SimpleHTTPRequestHandler):
           def log_message(self, *a): pass
           def do_GET(self):
               if self.path.startswith('/away/'):
                   self.send_response(302); self.send_header('Location', 'http://localhost:%d/%s' % (self.server.server_port, self.path[6:])); self.end_headers()
               else: super().do_GET()
-      s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=sys.argv[1]))
+      s = S(('127.0.0.1', 0), functools.partial(H, directory=sys.argv[1]))
       print(s.server_port, flush=True); s.serve_forever()
       """, root.path]
     process.standardOutput = out
@@ -317,12 +321,17 @@ func stays(_ r: Result<URL, AppInstaller.Trouble>, _ old: URL, _ why: String) th
 let words = CommandLine.arguments.dropFirst().joined(separator: " ").lowercased()
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
-DispatchQueue.main.asyncAfter(deadline: .now() + 180) { print("the tests took over three minutes; stopped"); exit(1) }
+setvbuf(stdout, nil, _IOLBF, 0)   // each line as it happens, into a log as well
+var now = "", since = Date()
+Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+  if Date().timeIntervalSince(since) > 60 { print("  FAIL  " + now + "\n          no answer in a minute; stopped"); exit(1) }
+}
 Task { @MainActor in
   var failed = 0, ran = 0
   for (name, test) in tests where words.isEmpty || name.lowercased().contains(words) {
-    ran += 1
-    do { try await test(); print("  ok    " + name) }
+    ran += 1; now = name; since = Date()
+    func took() -> String { let s = Date().timeIntervalSince(since); return s < 2 ? "" : String(format: "  (%.0f s)", s) }
+    do { try await test(); print("  ok    " + name + took()) }
     catch { failed += 1; print("  FAIL  " + name + "\n          " + ((error as? Failed)?.why ?? "\(error)")) }
   }
   try? fm.removeItem(at: room)

@@ -1,6 +1,7 @@
-# Builds the page and runs every test, the page's and the Mac code's, on every push. Publishing does not wait for
-# this: `make site` runs the same tests on the maintainer's machine first. This is for
-# everybody else's changes, and for noticing when index.html was edited instead of src/.
+# Builds the page and runs every test, the page's and the Mac code's, on every push.
+# Publishing does not wait for this: `make site` runs the same tests on the maintainer's
+# machine first. This is for everybody else's changes, and for noticing when index.html was
+# edited instead of src/.
 name: Test
 
 on:
